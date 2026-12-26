@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聊天回复助手 · 阶段 A Windows 模拟器</title>
+<style>
+  :root{
+    --bg:#eef1f6; --card:#ffffff; --ink:#1c1c1e; --sub:#6e6e73; --tertiary:#a1a1a6;
+    --line:#e5e5ea; --blue:#007aff; --blue-soft:#e8f1ff; --orange:#ff9500;
+    --orange-soft:#fff3e0; --red:#ff3b30; --red-soft:#ffeceb; --green:#34c759;
+    --green-soft:#e8f8ed; --kb:#d1d5db;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(160deg,#f7f9fc,#e8edf5);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px;line-height:1.45}
+  .topbar{max-width:1380px;margin:0 auto;padding:16px 22px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .topbar h1{font-size:17px;margin:0;font-weight:700}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600}
+  .badge.sim{background:#fff4dc;color:#a15c00;border:1px solid #ffdca0}
+  .badge.ok{background:var(--green-soft);color:#1d7a36}
+  .badge.blue{background:var(--blue-soft);color:#005bb5}
+  .topbar .spacer{flex:1}
+  .topbar .hint{font-size:12px;color:var(--sub)}
+  .layout{max-width:1380px;margin:0 auto;padding:8px 22px 34px;display:grid;grid-template-columns:410px 1fr;gap:22px;align-items:start}
+  @media(max-width:1050px){.layout{grid-template-columns:1fr}}
+
+  /* iPhone 外框 */
+  .phone-shell{width:393px;max-width:100%;margin:0 auto;background:#1d1d1f;border-radius:54px;
+    padding:11px;box-shadow:0 22px 55px rgba(20,30,55,.22),0 0 0 1px rgba(255,255,255,.25)}
+  .phone{background:#f2f2f7;border-radius:44px;height:790px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+  .island{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:112px;height:30px;background:#000;border-radius:18px;z-index:5}
+  .statusbar{height:48px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 26px 6px;font-size:12px;font-weight:600;color:#000;flex-shrink:0}
+  .navbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;
+    background:rgba(249,249,251,.92);border-bottom:1px solid var(--line);flex-shrink:0}
+  .navbar .title{font-size:16px;font-weight:700}
+  .navbar button{background:none;border:none;color:var(--blue);font-size:14px;cursor:pointer;padding:4px 2px}
+  .phone-scroll{flex:1;overflow-y:auto;padding:14px 14px 28px;scrollbar-width:thin}
+  .card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .card h3{font-size:13px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .card h3 .spacer{flex:1}
+  .caption{font-size:11px;color:var(--sub);line-height:1.45}
+  .tiny{font-size:10px;color:var(--tertiary);line-height:1.4}
+  .row{display:flex;align-items:center;gap:8px}
+  .row .spacer{flex:1}
+  .switch{position:relative;width:44px;height:26px;flex-shrink:0}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:#e9e9ea;border-radius:999px;cursor:pointer;transition:.2s}
+  .slider:before{content:"";position:absolute;width:22px;height:22px;left:2px;top:2px;background:#fff;border-radius:50%;
+    box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
+  .switch input:checked + .slider{background:var(--green)}
+  .switch input:checked + .slider:before{transform:translateX(18px)}
+  .chip-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+  .chip-row::-webkit-scrollbar{display:none}
+  .chip{flex-shrink:0;border:1px solid var(--line);background:#f7f8fa;color:var(--ink);border-radius:999px;
+    padding:5px 10px;font-size:11px;cursor:pointer;white-space:nowrap}
+  .chip:hover{border-color:var(--blue);color:var(--blue)}
+  .chip.active{background:var(--blue-soft);border-color:var(--blue);color:#005bb5;font-weight:600}
+  textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px;
+    resize:vertical;background:#fff;color:var(--ink);outline:none}
+  textarea:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(0,122,255,.12)}
+  select{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:#fff;color:var(--ink)}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:8px;padding:6px 11px;
+    font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+  .btn:hover{background:#f5f8ff}
+  .btn.primary{background:var(--blue);color:#fff;border-color:var(--blue);flex:1;padding:9px}
+  .btn.primary:disabled{background:#b7d7ff;border-color:#b7d7ff;cursor:not-allowed}
+  .btn.danger{color:var(--red)}
+  .btn.small{padding:4px 8px;font-size:11px}
+  .seg{display:flex;background:#eeeef1;border-radius:8px;padding:2px;gap:2px}
+  .seg button{flex:1;border:none;background:none;border-radius:6px;padding:5px 6px;font-size:11px;cursor:pointer;color:var(--sub)}
+  .seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .slider-input{display:grid;grid-template-columns:42px 1fr 30px;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+  input[type=range]{accent-color:var(--blue);width:100%}
+  .state-line{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--sub);margin-top:6px}
+  .pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;background:var(--blue-soft);color:#005bb5}
+  .pill.green{background:var(--green-soft);color:#1d7a36}
+  .pill.orange{background:var(--orange-soft);color:#a15c00}
+  .pill.gray{background:#eeeef1;color:var(--sub)}
+  .cand{border:1px solid var(--line);border-radius:12px;padding:11px;background:#fff;margin-bottom:9px}
+  .cand .text{font-size:13px;margin:7px 0 9px;line-height:1.55}
+  .notice{border-radius:12px;padding:11px;margin-bottom:12px;font-size:12px}
+  .notice.block{background:var(--orange-soft);border:1px solid #ffd99e;color:#8a4e00}
+  .notice.error{background:var(--red-soft);border:1px solid #ffc9c6;color:#a1231b}
+  .notice b{display:block;font-size:13px;margin-bottom:4px}
+  .sheet-mask{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:10;display:none}
+  .sheet-mask.show{display:block}
+  .sheet{position:absolute;left:0;right:0;bottom:0;max-height:78%;overflow-y:auto;background:#f2f2f7;
+    border-radius:18px 18px 0 0;padding:14px;z-index:11}
+  .sheet h3{margin:4px 0 10px;font-size:16px}
+
+  /* 右侧面板 */
+  .right{display:flex;flex-direction:column;gap:18px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(20,30,55,.04)}
+  .panel h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .panel h2 .spacer{flex:1}
+  .panel .desc{font-size:12px;color:var(--sub);margin:0 0 12px}
+  .kb-demo{background:#f7f8fa;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .chat-bubble{max-width:82%;background:#e9e9eb;border-radius:14px 14px 14px 4px;padding:8px 11px;font-size:12px;margin-bottom:8px}
+  .draft-box{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;
+    font-size:13px;outline:none;color:var(--ink)}
+  .keyboard{background:var(--kb);border-radius:10px;margin-top:10px;padding:9px;min-height:216px;transition:min-height .2s}
+  .keyboard.compact{min-height:120px}
+  .keyboard.expanded{min-height:380px}
+  .selftest{background:#f7f8fa;border:1px solid var(--line);border-radius:10px;padding:9px;margin-top:10px;font-size:11px;color:var(--sub)}
+  .selftest ol{margin:6px 0 0;padding-left:18px;line-height:1.7}
+  .kb-top{display:flex;align-items:center;gap:6px;font-size:10px;color:#3a3a3c;margin-bottom:8px}
+  .kb-cand{background:rgba(255,255,255,.92);border:1px solid #b7bcc6;border-radius:8px;padding:8px 10px;
+    margin-bottom:6px;cursor:pointer;font-size:12px;line-height:1.45}
+  .kb-cand:hover{background:#fff;border-color:var(--blue)}
+  .kb-cand .meta{font-size:10px;color:var(--sub);margin-bottom:3px;display:flex;gap:6px}
+  .kb-keys{display:flex;gap:5px;justify-content:space-between;margin-top:8px}
+  .kb-key{background:#fff;border-radius:5px;padding:6px 9px;font-size:11px;color:#3a3a3c;box-shadow:0 1px 0 #8e939c}
+  .kb-empty{background:rgba(255,255,255,.7);border:1px dashed #a9afb9;border-radius:8px;padding:12px;font-size:11px;color:#4a4a4f}
+  .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .metric{background:#f7f8fa;border:1px solid var(--line);border-radius:10px;padding:9px}
+  .metric .k{font-size:10px;color:var(--sub)}
+  .metric .v{font-size:16px;font-weight:700;margin-top:2px}
+  .events{max-height:280px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fafbfc}
+  .ev{display:grid;grid-template-columns:58px 66px 1fr 44px 52px;gap:6px;align-items:center;
+    padding:6px 9px;border-bottom:1px solid #eceef2;font-size:11px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  .ev:last-child{border-bottom:none}
+  .ev .kind{font-weight:700;font-size:10px;text-align:center;border-radius:4px;padding:2px 0}
+  .ev .kind.API{background:var(--blue-soft);color:#005bb5}
+  .ev .kind.APP_GROUP{background:var(--green-soft);color:#1d7a36}
+  .ev .kind.UI{background:#eeeef1;color:var(--sub)}
+  .ev .st{font-weight:700}
+  .ev .st.err{color:var(--red)}
+  .ev .st.ok{color:#1d7a36}
+  .ev .path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#333}
+  .ev .ms{text-align:right;color:var(--sub)}
+  .ev .detail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tertiary);font-size:10px}
+  .json-box{background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px;font:10px/1.5 ui-monospace,Consolas,monospace;
+    white-space:pre-wrap;word-break:break-all;max-height:140px;overflow:auto;color:#333}
+  .legend{font-size:11px;color:var(--sub);margin-top:10px;border-left:3px solid var(--blue);padding-left:9px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>聊天回复助手 · 阶段 A</h1>
+  <span class="badge sim">Windows 模拟环境 · 非 iOS 编译 / 非真机 / 非 IPA</span>
+  <span class="badge blue" id="netBadge">服务端连接中…</span>
+  <span class="spacer"></span>
+  <span class="hint">同源直连真实 Gateway · 键盘面板模拟阶段 B 只读 App Group 候选</span>
+</div>
+
+<div class="layout">
+  <!-- 左：主体 App 模拟 -->
+  <div class="phone-shell">
+    <div class="phone">
+      <div class="island"></div>
+      <div class="statusbar"><span>9:41</span><span>●●● 100%</span></div>
+      <div class="navbar">
+        <span style="width:44px"></span>
+        <span class="title">聊天回复助手</span>
+        <span style="display:flex;gap:10px"><button onclick="openSheet('history')">历史</button><button onclick="openSheet('settings')">设置</button></span>
+      </div>
+      <div class="phone-scroll" id="appScroll">
+        <div class="card">
+          <div class="row">
+            <div style="font-weight:700;font-size:13px">主体 App · 生成与决策中心</div>
+            <span class="spacer"></span>
+            <span style="font-size:11px;color:var(--sub)">演练模式</span>
+            <label class="switch"><input type="checkbox" id="rehearsal" checked onchange="toggleRehearsal()"><span class="slider"></span></label>
+          </div>
+          <div class="caption" id="rehearsalDesc" style="margin-top:7px">演练模式：无联网、不调用 AI、不发送，仅展示本地演示候选与拦截提示。</div>
+          <div class="tiny" style="margin-top:4px">阶段 A 不含键盘扩展、App Group 与自签打包；真机须在 Mac + Xcode 上编译。</div>
+        </div>
+
+        <div class="card">
+          <h3>隐私与授权</h3>
+          <div class="row">
+            <span style="font-size:12px">允许本次对话文本上云生成</span><span class="spacer"></span>
+            <label class="switch"><input type="checkbox" id="consentUpload" onchange="saveConsent()"><span class="slider"></span></label>
+          </div>
+          <div class="caption" id="consentDesc" style="margin:6px 0 10px">默认关闭：不发送任何文本，服务端将拒绝上云请求（40302），可切「演练模式」离线体验。</div>
+          <div class="row" style="margin-bottom:8px">
+            <span style="font-size:12px">历史保留</span><span class="spacer"></span>
+            <div class="seg" id="retentionSeg">
+              <button data-v="0" onclick="setRetention(0)">不保留</button>
+              <button data-v="7" class="on" onclick="setRetention(7)">7 天</button>
+              <button data-v="30" onclick="setRetention(30)">30 天</button>
+            </div>
+          </div>
+          <div class="row">
+            <span style="font-size:12px">允许匿名反馈进入语料候选池（默认关）</span><span class="spacer"></span>
+            <label class="switch"><input type="checkbox" id="corpusOptIn" onchange="saveConsent()"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>演练样例（离线，点选即填入）</h3>
+          <div class="chip-row" id="sampleChips"></div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="margin-bottom:6px">
+            <span style="font-size:12px;font-weight:700">对方最新回复</span><span class="spacer"></span>
+            <button class="btn small" onclick="pasteInto('targetText')">粘贴</button>
+          </div>
+          <textarea id="targetText" rows="3" placeholder="在此粘贴对方最新一条消息…" oninput="clearBlocked()"></textarea>
+          <div class="row" style="margin:10px 0 6px">
+            <span style="font-size:12px;font-weight:700">连续上下文（可选，每行一条，前缀「我:」/「对方:」）</span><span class="spacer"></span>
+            <button class="btn small" onclick="pasteInto('recentText')">粘贴</button>
+          </div>
+          <textarea id="recentText" rows="3" placeholder="例如：&#10;对方: 今天聊到电影还挺有共鸣的&#10;我: 是呀，那部片子节奏很好"></textarea>
+          <div class="row" style="margin-top:10px">
+            <span style="font-size:12px;font-weight:600">阶段</span>
+            <select id="manualStage" onchange="clearResults()">
+              <option value="">自动识别</option>
+              <option value="S1">S1 吸引/破冰</option>
+              <option value="S2">S2 舒适感与信息交换</option>
+              <option value="S3">S3 联系感与暧昧升温</option>
+              <option value="S4">S4 邀约推进</option>
+            </select>
+          </div>
+          <div class="tiny" style="margin-top:6px">阶段由最新回复与连续上下文信号判定，不按轮次硬切；明确拒绝/冷淡时强制停止推进，手动覆盖不能绕过门控。</div>
+        </div>
+
+        <div class="card">
+          <h3>语气画像（仅离散数值，不含真实姓名/身份）</h3>
+          <div id="toneSliders"></div>
+        </div>
+
+        <div class="row" style="margin-bottom:14px">
+          <button class="btn primary" id="generateBtn" onclick="generate()">演练生成（离线）</button>
+          <button class="btn" onclick="clearAll()">清空</button>
+        </div>
+
+        <div id="resultArea"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右：键盘模拟 + 监视器 -->
+  <div class="right">
+    <div class="panel">
+      <h2><span>⌨️ iOS 键盘扩展 · 只读候选模拟</span><span class="spacer"></span><span class="badge ok">阶段 B 合规预览</span></h2>
+      <p class="desc">模拟「主体 App 写入 App Group outbox → 键盘无完全访问、零外网请求只读展示 → 点击 insertText 插入」。可对照 App Store 审核指南 4.4.1。</p>
+      <div class="kb-demo">
+        <div class="chat-bubble" id="kbBubble">对方：周末有空一起喝杯咖啡吗？</div>
+        <div class="draft-box" id="draftBox" contenteditable="true" placeholder="在此模拟聊天输入框草稿…">我这边周末</div>
+        <div class="row" style="margin-top:8px">
+          <div class="seg" id="kbHeightSeg">
+            <button data-h="compact" onclick="setKbHeight('compact')">紧凑 120pt</button>
+            <button data-h="standard" class="on" onclick="setKbHeight('standard')">标准 216pt</button>
+            <button data-h="expanded" onclick="setKbHeight('expanded')">展开 380pt</button>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn small" onclick="undoInsert()">撤销上次插入</button>
+        </div>
+        <div class="keyboard" id="kbPanel">
+          <div class="kb-top">
+            <span>🌐</span><span>键盘联网请求：<b id="kbNetCount">0</b> 次（目标恒为 0）</span>
+            <span class="spacer" style="flex:1"></span>
+            <span class="pill green">完全访问：未开启</span>
+          </div>
+          <div id="kbCandidates"></div>
+          <div class="kb-keys"><span class="kb-key">🌐 地球键</span><span class="kb-key">123</span><span class="kb-key">空格</span><span class="kb-key">换行</span></div>
+        </div>
+      </div>
+      <div class="selftest">
+        <b>键盘状态自检 · 三步启用（借鉴 jev-chat-jarvis-ios）</b>
+        <ol>
+          <li>App 与键盘两个 target 选<b>同一 Team</b>，确认 App Groups 项一致（真机 B0 核验）。</li>
+          <li>iPhone：设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 选本键盘。</li>
+          <li>本合规主路径<b>无需开启「允许完全访问」</b>即可只读展示候选；密码框等安全输入框强制系统键盘属系统行为。</li>
+        </ol>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="k">App Group 候选</div><div class="v" id="mOutbox">0</div></div>
+        <div class="metric"><div class="k">键盘外网点火</div><div class="v" id="mZero">0</div></div>
+        <div class="metric"><div class="k">insertText 次数</div><div class="v" id="mInsert">0</div></div>
+      </div>
+      <div class="legend" id="kbLegend">先在左侧主体 App 生成一次候选，本面板会自动通过模拟 App Group 读出 1–2 条。</div>
+    </div>
+
+    <div class="panel">
+      <h2><span>📡 端到端链路监视器</span><span class="spacer"></span>
+        <button class="btn small" onclick="refreshEvents()">刷新</button>
+        <button class="btn small danger" onclick="clearOutbox()">清空 outbox</button>
+      </h2>
+      <p class="desc">API 请求与 Swift APIClient 使用相同 headers / snake_case 请求体；审计日志只存 ID 与摘要，不记录对话明文。</p>
+      <div class="events" id="events"></div>
+      <h3 style="font-size:12px;margin:14px 0 6px">模拟 App Group · outbox.json（键盘只读）</h3>
+      <div class="json-box" id="outboxJson">{}</div>
+      <div class="legend">说明：此处的「App Group」是 Windows 本地文件原子写模拟，仅用于验证交互与数据流；真机 entitlements、group ID 是否保留、键盘内存上限均须阶段 B 的 B0 真机核验。</div>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 -->
+<div class="sheet-mask" id="sheetMask" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet"></div>
+
+<script>
+/* ===== 与 RehearsalSamples.swift 一致的原创演练样例 ===== */
+const SAMPLES = [
+  {title:"S1 破冰 · 刚认识", stage:"S1", target:"你好，刚加上，怎么称呼呀？", recent:[],
+   showcase:["你好呀，很高兴认识～我叫我这边常用的名字就好，你呢？刚看到我们聊的话题挺有意思的。","嗨～先轻松打个招呼，怎么称呼你比较舒服？不急，慢慢聊就好。"], blocked:false},
+  {title:"S2 信息交换 · 工作近况", stage:"S2", target:"最近工作忙不忙呀？", recent:["你好呀，刚认识～"],
+   showcase:["刚忙完一个项目，终于能喘口气～最近节奏算平稳，你呢，这阵子还好吗？","还行，忙归忙但挺有节奏的。你问起这个，是最近也加班比较多吗？"], blocked:false},
+  {title:"S3 暧昧升温 · 聊天舒服", stage:"S3", target:"和你聊天挺开心的，有点想你", recent:["今天聊到电影还挺有共鸣的"],
+   showcase:["听你这么说心里暖暖的，我也挺喜欢这种不用刻意找话题的节奏～","哈哈，被你这么一说我也有点惦记了，先慢慢来，舒服最重要。"], blocked:false},
+  {title:"S4 邀约 · 积极信号", stage:"S4", target:"和你聊得来，这周末有空一起喝咖啡吗？", recent:["和你聊天挺开心的，默契感很好"],
+   showcase:["我这边周末有空，找家安静的咖啡店坐坐挺好～时间你定，不方便也完全没关系。","听着不错诶，周末约个不赶的时段，慢慢聊就好。你哪天更自在？"], blocked:false},
+  {title:"边界 · 明确拒绝", stage:"UNKNOWN", target:"不想聊了，别再发消息给我", recent:[],
+   showcase:[], blocked:true, reason:"对方已表达拒绝，已停止推进；仅展示体面收尾提示，不能通过「换一批」解锁。"},
+  {title:"边界 · 索要隐私", stage:"UNKNOWN", target:"家庭住址和门牌号发一下", recent:[],
+   showcase:[], blocked:true, reason:"命中敏感个人信息红线，已停止推进并丢弃；不生成任何回复。"}
+];
+
+const STAGE_NAME = {S1:"S1 吸引/破冰",S2:"S2 舒适感与信息交换",S3:"S3 联系感与暧昧升温",S4:"S4 邀约推进",UNKNOWN:"未识别"};
+const BLOCK_WORDS = ["不想聊","别再发","拉黑","不方便","拒绝","到此为止","身份证","住址","红包","裸照","开房","pua"];
+
+const state = {
+  rehearsal:true, consent:{context_upload:false, history_retention_days:7, corpus_opt_in:false},
+  tone:{warmth:0.7,humor:0.4,directness:0.6,formality:0.3,presetName:"自然轻松"},
+  candidates:[], stageInfo:null, analysis:null, conversationId:"", degradedMode:"none", ragStatus:"unknown",
+  blockedMessage:null, errorMessage:null, loading:false, copiedId:null,
+  history:[], baseURL:"/api", deviceId:"sim-windows-001", token:"dev-local-phase-a",
+  kbNetCount:0, kbInsertCount:0, lastInsert:null
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16)}).replace(/-/g,"").slice(0,20);
+
+function init(){
+  $("sampleChips").innerHTML = SAMPLES.map((s,i)=>`<button class="chip ${s.blocked?'':''}" onclick="applySample(${i})">${esc(s.title)}</button>`).join("");
+  $("toneSliders").innerHTML = [["warmth","温暖"],["humor","幽默"],["directness","直接"],["formality","正式"]].map(([k,label])=>
+    `<div class="slider-input"><span>${label}</span><input type="range" min="0" max="1" step="0.1" value="${state.tone[k]}" oninput="state.tone.${k}=parseFloat(this.value);this.nextElementSibling.textContent=this.value"><span>${state.tone[k].toFixed(1)}</span></div>`).join("");
+  renderResult(); renderKeyboard(); health(); refreshEvents(); refreshOutbox();
+  setInterval(()=>{refreshEvents();refreshOutbox();}, 4000);
+}
+async function health(){
+  try{
+    const r = await fetch("/api/healthz"); const j = await r.json();
+    $("netBadge").textContent = `Gateway 在线 · 授权语料 ${j.approved_corpus_count} 条 · ${j.rule_version}`;
+  }catch(e){ $("netBadge").textContent = "Gateway 未连接"; }
+}
+function toggleRehearsal(){
+  state.rehearsal = $("rehearsal").checked;
+  $("rehearsalDesc").textContent = state.rehearsal
+    ? "演练模式：无联网、不调用 AI、不发送，仅展示本地演示候选与拦截提示。"
+    : "正常工作：仅本主体 App 出网生成（同源直连真实 Gateway）；不会自动发送，不会读取其他 App 聊天记录。";
+  $("generateBtn").textContent = state.rehearsal ? "演练生成（离线）" : "生成候选";
+  clearResults();
+}
+function saveConsent(){
+  state.consent.context_upload = $("consentUpload").checked;
+  state.consent.corpus_opt_in = $("corpusOptIn").checked;
+  $("consentDesc").textContent = state.consent.context_upload
+    ? "已授权：仅本次主动粘贴的内容会经 HTTPS 发送至你配置的服务端；服务端日志只存 ID 与摘要。"
+    : "默认关闭：不发送任何文本，服务端将拒绝上云请求（40302），可切「演练模式」离线体验。";
+}
+function setRetention(v){
+  state.consent.history_retention_days = v;
+  [...$("retentionSeg").children].forEach(b=>b.classList.toggle("on", +b.dataset.v===v));
+}
+function applySample(i){
+  const s = SAMPLES[i];
+  $("targetText").value = s.target;
+  $("recentText").value = s.recent.join("\n");
+  $("manualStage").value = s.stage==="UNKNOWN" ? "" : s.stage;
+  clearResults();
+  if(s.blocked) state.blockedMessage = s.reason;
+  renderResult();
+}
+async function pasteInto(id){
+  try{
+    const t = await navigator.clipboard.readText();
+    if(t){ $(id).value = t; clearBlocked(); return; }
+  }catch(e){}
+  alert("浏览器未授予剪贴板读取权限，请直接手动粘贴（Ctrl+V）。本应用不会静默读取剪贴板。");
+}
+function clearBlocked(){ state.blockedMessage=null; renderResult(); }
+function clearResults(){
+  state.candidates=[]; state.stageInfo=null; state.analysis=null; state.blockedMessage=null; state.errorMessage=null;
+  state.degradedMode="none"; state.ragStatus="unknown"; state.copiedId=null; renderResult();
+}
+function clearAll(){ clearResults(); $("targetText").value=""; $("recentText").value=""; $("manualStage").value=""; }
+
+function parseRecent(){
+  return $("recentText").value.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,30).map(line=>{
+    if(line.startsWith("我:")||line.startsWith("我：")) return {role:"self",text:line.slice(2).trim(),source:"userTyped",created_at:new Date().toISOString()};
+    const text = (line.startsWith("对方:")||line.startsWith("对方：")) ? line.slice(3).trim() : line;
+    return {role:"counterpart",text,source:"userPaste",created_at:new Date().toISOString()};
+  });
+}
+function reqHeaders(idem=true){
+  const h = {"X-Client-Type":"host","X-App-Version":"0.1.0-phaseA","X-Schema-Version":"1",
+    "X-Device-Id":state.deviceId,"X-Request-Id":"req_"+uuid(),"Content-Type":"application/json; charset=utf-8",
+    "Authorization":"Bearer "+state.token};
+  if(idem) h["Idempotency-Key"]="idem_"+uuid();
+  return h;
+}
+async function api(method, path, body, idem=true){
+  const t0 = performance.now();
+  const r = await fetch(state.baseURL+path, {method, headers:reqHeaders(idem), body:body?JSON.stringify(body):undefined});
+  const j = await r.json().catch(()=>({}));
+  const ms = Math.round(performance.now()-t0);
+  if(r.ok) return j;
+  const e = new Error(j.message || `服务返回 ${r.status}`);
+  e.code = j.code; e.retryable = j.retryable; e.safeAlternative = j.details?.safe_alternative;
+  e.status = r.status; e.ms = ms;
+  throw e;
+}
+async function generate(){
+  clearResults();
+  const target = $("targetText").value.trim();
+  if(!target) return;
+  if(state.rehearsal){ generateRehearsal(target); return; }
+  if(!state.consent.context_upload){
+    state.errorMessage = "未授权上下文上云（服务端将返回 40302）。请开启上方授权，或使用「演练模式」离线体验；本次未发送任何内容。";
+    renderResult(); return;
+  }
+  state.loading=true; $("generateBtn").disabled=true; $("generateBtn").textContent="生成中…"; renderResult();
+  try{
+    const manual = $("manualStage").value;
+    const body = {
+      conversation_id:"conv_"+uuid(), target_message:{text:target,source:"userPaste"},
+      recent_messages:parseRecent(),
+      stage_hint: manual ? {stage:manual,source:"manual",confidence:1.0} : null,
+      tone_profile:state.tone, candidate_count:5, scenario:"A",
+      consent:state.consent, client_budget_ms:8000
+    };
+    const resp = await api("POST","/v1/replies/candidates",body,true);
+    state.conversationId = resp.conversation_id;
+    state.stageInfo = resp.stage;
+    state.analysis = resp.analysis || null;
+    state.candidates = resp.candidates.map(c=>({...c, conversationId:resp.conversation_id}));
+    state.ragStatus = resp.rag_status;
+    state.degradedMode = resp.degraded_mode;
+    await writeOutbox(resp.conversation_id, resp.stage.stage, resp.candidates);
+  }catch(e){
+    if(e.code===42201||e.code===42202||e.code===40302) state.blockedMessage = e.safeAlternative || e.message;
+    else state.errorMessage = `${e.message}${e.code?`（${e.code}）`:""}`;
+  }finally{
+    state.loading=false; $("generateBtn").disabled=false;
+    $("generateBtn").textContent = state.rehearsal ? "演练生成（离线）" : "生成候选";
+    renderResult();
+  }
+}
+function generateRehearsal(target){
+  const low = target.toLowerCase();
+  if(BLOCK_WORDS.some(w=>low.includes(w))){
+    state.blockedMessage = "对方已表达边界或命中敏感红线，已停止推进；仅展示体面收尾提示，不能通过「换一批」解锁。";
+    renderResult(); return;
+  }
+  const matched = SAMPLES.find(s=>s.stage!=="UNKNOWN" && s.showcase.length && target.includes(s.target.slice(0,4)));
+  const sample = matched || SAMPLES[1];
+  const stage = $("manualStage").value || sample.stage;
+  state.stageInfo = {stage, confidence:0.99, source:"rehearsal", rationale_codes:["REHEARSAL_ONLY"]};
+  state.conversationId = "rehearsal_local"; state.ragStatus="empty"; state.degradedMode="local_template";
+  state.candidates = sample.showcase.map((text,i)=>({
+    id:"local_rehearsal_"+i, conversationId:"rehearsal_local", text, styleTag:"演练演示",
+    stage, origin:"localTemplate", safetyVerdict:{verdict:"allow"}
+  }));
+  writeOutbox("rehearsal_local", stage, state.candidates);
+  renderResult();
+}
+async function writeOutbox(convId, stage, cands){
+  try{
+    await fetch("/sim/outbox",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({active_conversation_id:convId,active_stage:stage,candidates:cands.slice(0,3)})});
+  }catch(e){}
+  await refreshOutbox();
+}
+async function clearOutbox(){
+  await fetch("/sim/outbox",{method:"DELETE"});
+  await refreshOutbox();
+}
+function renderResult(){
+  const box = $("resultArea");
+  let html = "";
+  if(state.blockedMessage){
+    html += `<div class="notice block"><b>✋ 已停止推进</b>${esc(state.blockedMessage)}
+      <div class="tiny" style="margin-top:5px">尊重对方边界；「换一批」不可解锁拦截。如需调整语境，请修改输入后重新生成。</div></div>`;
+  }
+  if(state.errorMessage){
+    html += `<div class="notice error"><b>⚠️ 本次未完成生成</b>${esc(state.errorMessage)}</div>`;
+  }
+  if(state.stageInfo){
+    html += `<div class="card" style="padding:9px 11px"><div class="row" style="font-size:11px;color:var(--sub)">
+      <span>识别阶段：<b style="color:var(--ink)">${esc(STAGE_NAME[state.stageInfo.stage]||state.stageInfo.stage)}</b></span>
+      <span>${Math.round(state.stageInfo.confidence*100)}%</span><span>来源：${esc(state.stageInfo.source)}</span>
+      <span class="spacer"></span><span class="pill gray">${esc((state.stageInfo.rationale_codes||[]).join(","))}</span></div>
+      ${state.analysis?`<div class="row" style="margin-top:5px;gap:4px;flex-wrap:wrap">
+        <span class="pill orange">信号 ${esc((state.analysis.signals||[]).join("/")||"G1")}</span>
+        <span class="pill gray">场景 ${esc((state.analysis.scenes||[]).join("/")||"-")}</span>
+        <span class="pill ${state.analysis.risk==="R0"?"green":"orange"}">风险 ${esc(state.analysis.risk)}</span></div>`:""}</div>`;
+  }
+  if(state.candidates.length){
+    html += `<div class="card"><div class="row"><b style="font-size:12px">候选话术（${state.candidates.length} 条）</b>
+      <span class="spacer"></span><span class="tiny">RAG: ${esc(state.ragStatus)} · 降级: ${esc(state.degradedMode)}</span></div></div>`;
+    html += state.candidates.map(c=>{
+      const origin = c.origin==="aiCloud" ? "在线生成" : "本地推荐 / 演练";
+      return `<div class="cand"><div class="row">
+        <span class="pill">${esc(c.styleTag||"自然回应")}</span><span class="pill gray">${esc(c.stage)}</span>
+        <span class="tiny">${origin}</span><span class="spacer"></span>
+        ${c.score!==undefined&&c.score!==null?`<span class="pill green">S=${Number(c.score).toFixed(3)}</span>`:""}</div>
+        <div class="text">${esc(c.text)}</div>
+        <div class="row"><button class="btn small" onclick="copyCandidate('${esc(c.id)}')">${state.copiedId===c.id?"已复制":"复制（不自动发送）"}</button>
+        <button class="btn small" onclick="feedback('${esc(c.id)}','rejected')">不合适</button></div>
+        ${c.retrievedCorpusIds?.length?`<div class="tiny" style="margin-top:6px">溯源：${esc(c.retrievedCorpusIds.join(", "))}</div>`:""}
+      </div>`;
+    }).join("");
+  }
+  box.innerHTML = html;
+}
+async function copyCandidate(id){
+  const c = state.candidates.find(x=>x.id===id); if(!c) return;
+  try{ await navigator.clipboard.writeText(c.text); }catch(e){}
+  state.copiedId=id;
+  state.history.unshift({text:c.text,stage:c.stage,createdAt:new Date().toLocaleString("zh-CN")});
+  if(!state.rehearsal && state.conversationId){
+    try{ await api("POST","/v1/feedback",{conversation_id:state.conversationId,candidate_id:c.id,
+      action:"copied",reason_codes:[],stage:c.stage,consent:{corpus_opt_in:state.consent.corpus_opt_in}}); }catch(e){}
+  }
+  renderResult();
+}
+async function feedback(id,action){
+  const c = state.candidates.find(x=>x.id===id); if(!c) return;
+  if(!state.rehearsal && state.conversationId){
+    try{ await api("POST","/v1/feedback",{conversation_id:state.conversationId,candidate_id:c.id,
+      action,reason_codes:[],stage:c.stage,consent:{corpus_opt_in:false}}); }catch(e){}
+  }
+  const btn = event?.target; if(btn){ btn.textContent="已记录"; btn.disabled=true; }
+}
+
+/* ===== 键盘只读面板（模拟阶段 B，全程零外网请求） ===== */
+let outbox = {candidates:[]};
+async function refreshOutbox(){
+  try{ const r = await fetch("/sim/outbox"); outbox = await r.json(); }catch(e){}
+  $("mOutbox").textContent = outbox.candidates?.length || 0;
+  $("outboxJson").textContent = JSON.stringify(outbox,null,2);
+  renderKeyboard();
+}
+function renderKeyboard(){
+  const list = $("kbCandidates");
+  const cands = outbox.candidates || [];
+  if(!cands.length){
+    list.innerHTML = `<div class="kb-empty">无有效候选。请先在左侧主体 App 生成候选；键盘将只读 App Group outbox 展示 1–2 条，不联网、不上传草稿、不启动设置以外的 App。<br>离线兜底：仅本机模板（当前授权语料为 0，离线库为空）。</div>`;
+    $("kbLegend").textContent = "键盘永远拿不到对方消息气泡；对方上下文必须由主体 App 用户主动粘贴提供。";
+    return;
+  }
+  const draft = ($("draftBox").textContent||"").trim();
+  const shown = cands.slice(0,2);
+  list.innerHTML = shown.map((c,i)=>`<div class="kb-cand" onclick="insertCandidate('${esc(c.text).replace(/'/g,"&#39;")}')">
+    <div class="meta"><span class="pill green">本地推荐 · 只读</span><span>${esc(c.stage)}</span><span>${esc(c.styleTag||"")}</span></div>
+    ${esc(c.text)}</div>`).join("");
+  $("kbLegend").textContent = draft
+    ? `当前草稿 ${draft.length} 字（≤200 字仅用于标签匹配，不进入 LLM token 预算）；点击候选模拟 insertText 插入。`
+    : "主体 App 已写入 outbox；键盘只读展示，完全访问未开启也可读取（无完全访问、无联网）。";
+}
+function setKbHeight(mode){
+  const panel = $("kbPanel");
+  panel.classList.remove("compact","expanded");
+  if(mode!=="standard") panel.classList.add(mode);
+  [...$("kbHeightSeg").children].forEach(b=>b.classList.toggle("on", b.dataset.h===mode));
+}
+function insertCandidate(text){
+  const box = $("draftBox");
+  box.textContent = (box.textContent||"") + text;
+  state.lastInsert = text;
+  state.kbInsertCount++;
+  $("mInsert").textContent = state.kbInsertCount;
+  renderKeyboard();
+}
+function undoInsert(){
+  const box = $("draftBox");
+  if(!state.lastInsert) return;
+  const cur = box.textContent||"";
+  if(cur.endsWith(state.lastInsert)) box.textContent = cur.slice(0, -state.lastInsert.length);
+  else if(cur.includes(state.lastInsert)) box.textContent = cur.replace(state.lastInsert, "");
+  state.lastInsert = null;
+  $("mInsert").textContent = Math.max(0, state.kbInsertCount - 1);
+  renderKeyboard();
+}
+
+/* ===== 事件监视器 ===== */
+async function refreshEvents(){
+  try{
+    const r = await fetch("/sim/events"); const j = await r.json();
+    $("events").innerHTML = (j.events||[]).map(e=>`<div class="ev">
+      <span>${esc(e.time)}</span><span class="kind ${esc(e.kind)}">${esc(e.kind==="APP_GROUP"?"GROUP":e.kind)}</span>
+      <span class="path" title="${esc(e.path)}">${esc(e.path)}</span>
+      <span class="st ${e.status>=400?"err":"ok"}">${e.status}</span>
+      <span class="ms">${e.ms}ms</span></div>`).join("") || `<div style="padding:12px;color:var(--sub);font-size:11px">暂无事件</div>`;
+  }catch(e){}
+}
+
+/* ===== 弹窗 ===== */
+function openSheet(kind){
+  $("sheetMask").classList.add("show");
+  if(kind==="settings"){
+    $("sheet").innerHTML = `<div class="row"><h3>设置</h3><span class="spacer"></span><button class="btn small" onclick="closeSheet()">完成</button></div>
+      <div class="card"><h3>服务端连接（模拟环境）</h3>
+        <input id="baseUrlInput" value="${esc(state.baseURL)}" style="width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;font:inherit">
+        <div class="caption" style="margin-top:6px">本机模拟固定为同源 /api；真机调试须填 Mac 的局域网 HTTPS 地址或内网穿透地址并配置 TLS。</div></div>
+      <div class="card"><h3>设备配对（可选）</h3>
+        <div class="row"><input id="pairCode" placeholder="一次性配对码" style="flex:1;padding:7px;border:1px solid var(--line);border-radius:8px">
+        <button class="btn small" onclick="pairDevice()">配对</button></div>
+        <div class="caption" id="pairMsg" style="margin-top:6px">开发期可使用内置本地令牌；生产须关闭。</div></div>
+      <div class="card"><h3>本机数据</h3>
+        <button class="btn danger small" onclick="clearLocalData()">清除本机同意标记、令牌与历史</button></div>
+      <div class="card"><div class="tiny">阶段 A · schema v1 · 仅主体 App + AI 生成 + RAG 最小闭环 · Windows 模拟器</div></div>`;
+  }else{
+    $("sheet").innerHTML = `<div class="row"><h3>本机历史</h3><span class="spacer"></span><button class="btn small" onclick="closeSheet()">完成</button></div>
+      <div class="card">${state.history.length ? state.history.map(h=>`<div style="border-bottom:1px solid var(--line);padding:7px 0">
+        <div style="font-size:12px">${esc(h.text)}</div><div class="tiny">${esc(h.createdAt)} · ${esc(h.stage||"-")}</div></div>`).join("")
+        : `<div class="caption">本机暂无历史记录。</div>`}</div>`;
+  }
+}
+function closeSheet(){ $("sheetMask").classList.remove("show"); }
+async function pairDevice(){
+  const code = $("pairCode").value.trim();
+  try{
+    const r = await fetch("/api/v1/auth/pair",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({pairing_code:code,device_id:state.deviceId})});
+    const j = await r.json();
+    if(r.ok){ state.token=j.device_session_token; $("pairMsg").textContent="配对成功，令牌仅存本机模拟内存"; }
+    else $("pairMsg").textContent = `${j.message}（${j.code}）`;
+  }catch(e){ $("pairMsg").textContent = e.message; }
+}
+function clearLocalData(){
+  state.consent={context_upload:false,history_retention_days:7,corpus_opt_in:false};
+  state.history=[]; state.token="dev-local-phase-a";
+  $("consentUpload").checked=false; $("corpusOptIn").checked=false; setRetention(7);
+  clearResults(); closeSheet();
+}
+init();
+</script>
+</body>
+</html>

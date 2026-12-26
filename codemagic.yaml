@@ -1,0 +1,34 @@
+# 无 Mac 云端构建「未签名 IPA」配置（供 Windows 上用 Sideloadly / AltServer 以免费 Apple ID 重签安装）
+# 注意：
+# 1) 本文件仅用于阶段 A/B 真机验证通路，不代表已完成阶段 C 自签部署；
+# 2) 需要遵守「先主体 + AI 回复生成，后自签安装」顺序；
+# 3) Codemagic 免费个人方案每月含一定 macOS 构建分钟数，配置字段以当期官方文档为准；
+# 4) 未签名 IPA 不可直接安装到 iPhone，必须由你自己的 Apple ID 在 Windows 侧签后安装，7 天有效。
+workflows:
+  ios-unsigned-ipa:
+    name: Phase A Unsigned IPA (for Windows sideload)
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build unsigned .app for device SDK
+        script: |
+          cd ios/ChatCopilot
+          xcodebuild clean build \
+            -project ChatCopilot.xcodeproj \
+            -target ChatCopilot \
+            -configuration Debug \
+            -sdk iphoneos \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build
+
+      - name: Pack unsigned IPA
+        script: |
+          cd ios/ChatCopilot/build
+          mkdir -p Payload
+          cp -R Build/Products/Debug-iphoneos/ChatCopilot.app Payload/
+          zip -qry ChatCopilot-unsigned.ipa Payload
+
+    artifacts:
+      - ios/ChatCopilot/build/ChatCopilot-unsigned.ipa
