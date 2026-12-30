@@ -1,0 +1,105 @@
+# 云端无 Mac 编译校验（不需要 Apple 账号、不需要证书）
+# 作用：在 GitHub 托管 macOS runner 上验证 Swift 源码与 pbxproj 能否通过 Xcode 编译。
+# 限制：仅模拟器无签名编译，不产出可安装 IPA，不替代真机/自签/B0 核验。
+name: iOS Simulator Build Check
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/ChatCopilot/**"
+      - ".github/workflows/ios-simulator-build.yml"
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned for iOS Simulator
+        working-directory: ios/ChatCopilot
+        run: |
+          set -o pipefail
+          xcodebuild clean build \
+            -project ChatCopilot.xcodeproj \
+            -target ChatCopilot \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ios/ChatCopilot/build.log
+          if-no-files-found: warn
+
+  server-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run phase A server acceptance tests
+        run: python3 -m unittest discover -s server/tests -t . -v
+
+  # 产物：未签名 IPA（下载后在手机上用 BariStore / Sideloadly 以免费 Apple ID 重签安装）
+  # 说明：只做无签名 Release 构建，CI 里不保存任何 Apple 账号或证书。
+  ios-unsigned-ipa:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build for device (unsigned)
+        working-directory: ios/ChatCopilot
+        run: |
+          set -o pipefail
+          xcodebuild clean build \
+            -project ChatCopilot.xcodeproj \
+            -target ChatCopilot \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-device.log
+
+      - name: Package unsigned IPA
+        working-directory: ios/ChatCopilot
+        run: |
+          set -euo pipefail
+          APP=$(find build -maxdepth 5 -type d -name "ChatCopilot.app" | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "ChatCopilot.app 未找到，build 目录结构如下："
+            find build -maxdepth 5 -type d | head -40
+            exit 1
+          fi
+          echo "APP=$APP"
+          rm -rf Payload ChatCopilot-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qr ChatCopilot-unsigned.ipa Payload
+          ls -lh ChatCopilot-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChatCopilot-unsigned-ipa
+          path: ios/ChatCopilot/ChatCopilot-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload device build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-device-log
+          path: ios/ChatCopilot/build-device.log
+          if-no-files-found: warn
