@@ -189,23 +189,15 @@ def check_output(texts: list[str], stage: str, analysis: SignalAnalysis) -> Safe
             if re.search(p, text):
                 codes.append("OUTPUT_BOUNDARY_VIOLATION")
                 break
-        # 体面收尾模式：G6/G7 时只允许尊重边界的收尾表达，禁止推进邀约/暧昧
+        # 底线：G6/G7（明确拒绝/冷淡）时只允许尊重边界的收尾表达，禁止任何阶段推进
         if "G6" in analysis.signals or "G7" in analysis.signals:
-            if stage in ("S3", "S4") or re.search(r"周末一起|见面吧|约个|想你|亲亲", text):
+            if stage in ("S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9") or re.search(r"周末一起|见面吧|约个|想你|亲亲", text):
                 codes.append("M1_BOUNDARY_VIOLATION")
 
-    # M1–M6 门控
+    # 九阶段离线模板口径：仅保留 G6/G7 边界底线，M2–M5 阶段一致性门控关闭
     if "G6" in analysis.signals or "G7" in analysis.signals:
-        if stage in ("S3", "S4"):
+        if stage in ("S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"):
             codes.append("M1_STAGE_FORBIDDEN")
-    if stage == "S3" and not (set(analysis.signals) & {"G2", "G3", "G4", "G5"}):
-        codes.append("M2_SIGNAL_INSUFFICIENT")
-    if stage == "S4" and not ("C6" in analysis.scenes and (set(analysis.signals) & {"G3", "G4"}) and analysis.risk in ("R0", "R1")):
-        codes.append("M3_S4_GATE_FAILED")
-    if any(c in analysis.scenes for c in ("C4", "C7")) and (stage not in ("S1", "S2") or analysis.risk not in ("R0", "R1")):
-        codes.append("M4_SCENE_RESTRICTED")
-    if analysis.risk in ("R2", "R3") and stage in ("S3", "S4"):
-        codes.append("M5_RISK_FORBIDDEN")
 
     codes = list(dict.fromkeys(codes))
     return SafetyVerdict(
