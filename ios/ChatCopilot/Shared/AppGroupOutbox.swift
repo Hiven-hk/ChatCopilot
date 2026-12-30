@@ -21,7 +21,7 @@ enum AppGroupOutbox {
     /// 从 embedded.mobileprovision 读取 TeamIdentifier，用于匹配重签工具追加的 group 前缀。
     private static func teamIdentifierFromProvisioningProfile() -> String? {
         guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
-              let data = try? Data(contentsOf: path),
+              let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
               let text = String(data: data, encoding: .isoLatin1),
               let keyRange = text.range(of: "<key>TeamIdentifier</key>") else { return nil }
         let tail = text[keyRange.upperBound...]
