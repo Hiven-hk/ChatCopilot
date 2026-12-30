@@ -10,38 +10,10 @@ on:
       - "ios/ChatCopilot/**"
       - ".github/workflows/ios-simulator-build.yml"
 
+# 说明：模拟器编译 job（build）已在阶段 B 键盘扩展全部落地后验证通过；
+# 免费账户的 macos-latest runner 并发额度有限，默认只保留「服务端/合规静态检查 +
+# 设备无签名 IPA 打包」两个 job，避免两个 macOS job 抢队列导致排队超时。
 jobs:
-  build:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Show Xcode version
-        run: xcodebuild -version
-
-      - name: Build unsigned for iOS Simulator
-        working-directory: ios/ChatCopilot
-        run: |
-          set -o pipefail
-          xcodebuild clean build \
-            -project ChatCopilot.xcodeproj \
-            -scheme ChatCopilot \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log
-
-      - name: Upload build log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xcodebuild-log
-          path: ios/ChatCopilot/build.log
-          if-no-files-found: warn
-
   server-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
