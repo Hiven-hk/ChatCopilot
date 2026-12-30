@@ -13,7 +13,35 @@
 		B10000000000000000000004 /* LocalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* LocalStore.swift */; };
 		B10000000000000000000005 /* RehearsalSamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* RehearsalSamples.swift */; };
 		B10000000000000000000006 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* ContentView.swift */; };
+		B10000000000000000000007 /* AppGroupOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000009 /* AppGroupOutbox.swift */; };
+		B10000000000000000000008 /* AppGroupOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000009 /* AppGroupOutbox.swift */; };
+		B10000000000000000000009 /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000A /* KeyboardViewController.swift */; };
+		B1000000000000000000000A /* ChatCopilotKeyboard.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000C /* ChatCopilotKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C30000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E20000000000000000000002 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000000000000000000002;
+			remoteInfo = ChatCopilotKeyboard;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D40000000000000000000004 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B1000000000000000000000A /* ChatCopilotKeyboard.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000001 /* ChatCopilotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCopilotApp.swift; sourceTree = "<group>"; };
@@ -24,10 +52,21 @@
 		A10000000000000000000006 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A10000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000008 /* ChatCopilot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChatCopilot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000009 /* AppGroupOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroupOutbox.swift; sourceTree = "<group>"; };
+		A1000000000000000000000A /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
+		A1000000000000000000000B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1000000000000000000000C /* ChatCopilotKeyboard.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = ChatCopilotKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		D20000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D70000000000000000000007 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -41,6 +80,8 @@
 			isa = PBXGroup;
 			children = (
 				C10000000000000000000002 /* ChatCopilot */,
+				C10000000000000000000005 /* ChatCopilotKeyboard */,
+				C10000000000000000000004 /* Shared */,
 				C10000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -63,8 +104,26 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000008 /* ChatCopilot.app */,
+				A1000000000000000000000C /* ChatCopilotKeyboard.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000004 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000009 /* AppGroupOutbox.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000005 /* ChatCopilotKeyboard */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000000A /* KeyboardViewController.swift */,
+				A1000000000000000000000B /* Info.plist */,
+			);
+			path = ChatCopilotKeyboard;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -77,17 +136,44 @@
 				D10000000000000000000001 /* Sources */,
 				D20000000000000000000002 /* Frameworks */,
 				D30000000000000000000003 /* Resources */,
+				D40000000000000000000004 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D50000000000000000000005 /* PBXTargetDependency */,
 			);
 			name = ChatCopilot;
 			productName = ChatCopilot;
 			productReference = A10000000000000000000008 /* ChatCopilot.app */;
 			productType = "com.apple.product-type.application";
 		};
+		E10000000000000000000002 /* ChatCopilotKeyboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F40000000000000000000004 /* Build configuration list for PBXNativeTarget "ChatCopilotKeyboard" */;
+			buildPhases = (
+				D60000000000000000000006 /* Sources */,
+				D70000000000000000000007 /* Frameworks */,
+				D80000000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ChatCopilotKeyboard;
+			productName = ChatCopilotKeyboard;
+			productReference = A1000000000000000000000C /* ChatCopilotKeyboard.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
+
+/* Begin PBXTargetDependency section */
+		D50000000000000000000005 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000000000000000000002 /* ChatCopilotKeyboard */;
+			targetProxy = C30000000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXProject section */
 		E20000000000000000000002 /* Project object */ = {
@@ -98,6 +184,9 @@
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
 					E10000000000000000000001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					E10000000000000000000002 = {
 						CreatedOnToolsVersion = 15.0;
 					};
 				};
@@ -116,12 +205,20 @@
 			projectRoot = "";
 			targets = (
 				E10000000000000000000001 /* ChatCopilot */,
+				E10000000000000000000002 /* ChatCopilotKeyboard */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		D30000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D80000000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -141,6 +238,16 @@
 				B10000000000000000000004 /* LocalStore.swift in Sources */,
 				B10000000000000000000005 /* RehearsalSamples.swift in Sources */,
 				B10000000000000000000006 /* ContentView.swift in Sources */,
+				B10000000000000000000007 /* AppGroupOutbox.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D60000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000008 /* AppGroupOutbox.swift in Sources */,
+				B10000000000000000000009 /* KeyboardViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -189,6 +296,7 @@
 		G30000000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ChatCopilot/ChatCopilot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -210,6 +318,7 @@
 		G40000000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ChatCopilot/ChatCopilot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -221,6 +330,52 @@
 				);
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.chatcopilot.phasea;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		G50000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ChatCopilotKeyboard/ChatCopilotKeyboard.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ChatCopilotKeyboard/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.chatcopilot.phasea.keyboard;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		G60000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ChatCopilotKeyboard/ChatCopilotKeyboard.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ChatCopilotKeyboard/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.chatcopilot.phasea.keyboard;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -245,6 +400,15 @@
 			buildConfigurations = (
 				G30000000000000000000003 /* Debug */,
 				G40000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F40000000000000000000004 /* Build configuration list for PBXNativeTarget "ChatCopilotKeyboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				G50000000000000000000005 /* Debug */,
+				G60000000000000000000006 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
