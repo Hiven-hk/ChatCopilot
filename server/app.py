@@ -257,8 +257,9 @@ class Gateway:
 
         # 4) LLM 生成（产物原创，不照搬语料原文）
         started = time.monotonic()
-        texts, styles, provider = generate_candidates(
-            target_text, recent_texts, prediction.stage, tone, count, hits, analysis,
+        style = str(body.get("style", "auto"))
+        texts, styles, provider, knowledge_tags = generate_candidates(
+            target_text, recent_texts, prediction.stage, tone, count, hits, analysis, style=style,
         )
         texts, styles, scores = rank_candidates(texts, styles, target_text, prediction.stage, tone)
         latency_ms = int((time.monotonic() - started) * 1000)
@@ -308,7 +309,8 @@ class Gateway:
             "rag_status": rag_status,
             "degraded_mode": degraded,
             "model_meta": {"provider": provider, "template_version": SETTINGS.prompt_template_version,
-                           "latency_ms": latency_ms, "context_clipped": was_clipped},
+                           "latency_ms": latency_ms, "context_clipped": was_clipped,
+                           "style": style, "knowledge_tags": knowledge_tags},
         }
 
         # 落库（仅同意上云的会话）
