@@ -12,8 +12,8 @@
 		B10000000000000000000003 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003 /* APIClient.swift */; };
 		B10000000000000000000004 /* LocalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* LocalStore.swift */; };
 		B10000000000000000000005 /* RehearsalSamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* RehearsalSamples.swift */; };
-		B1000000000000000000000A /* OfflineTemplateEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000A /* OfflineTemplateEngine.swift */; };
-		B1000000000000000000000B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000B /* Assets.xcassets */; };
+		B1000000000000000000000F /* OfflineTemplateEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000F /* OfflineTemplateEngine.swift */; };
+		B10000000000000000000010 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* Assets.xcassets */; };
 		B10000000000000000000006 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* ContentView.swift */; };
 		B10000000000000000000007 /* AppGroupOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000009 /* AppGroupOutbox.swift */; };
 		B10000000000000000000008 /* AppGroupOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000009 /* AppGroupOutbox.swift */; };
@@ -51,8 +51,8 @@
 		A10000000000000000000003 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		A10000000000000000000004 /* LocalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalStore.swift; sourceTree = "<group>"; };
 		A10000000000000000000005 /* RehearsalSamples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RehearsalSamples.swift; sourceTree = "<group>"; };
-		A1000000000000000000000A /* OfflineTemplateEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineTemplateEngine.swift; sourceTree = "<group>"; };
-		A1000000000000000000000B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1000000000000000000000F /* OfflineTemplateEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineTemplateEngine.swift; sourceTree = "<group>"; };
+		A10000000000000000000010 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A10000000000000000000006 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A10000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000008 /* ChatCopilot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChatCopilot.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -98,8 +98,8 @@
 				A10000000000000000000003 /* APIClient.swift */,
 				A10000000000000000000004 /* LocalStore.swift */,
 				A10000000000000000000005 /* RehearsalSamples.swift */,
-				A1000000000000000000000A /* OfflineTemplateEngine.swift */,
-				A1000000000000000000000B /* Assets.xcassets */,
+				A1000000000000000000000F /* OfflineTemplateEngine.swift */,
+				A10000000000000000000010 /* Assets.xcassets */,
 				A10000000000000000000006 /* ContentView.swift */,
 				A10000000000000000000007 /* Info.plist */,
 			);
@@ -221,7 +221,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B1000000000000000000000B /* Assets.xcassets in Resources */,
+				B10000000000000000000010 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -244,7 +244,7 @@
 				B10000000000000000000003 /* APIClient.swift in Sources */,
 				B10000000000000000000004 /* LocalStore.swift in Sources */,
 				B10000000000000000000005 /* RehearsalSamples.swift in Sources */,
-				B1000000000000000000000A /* OfflineTemplateEngine.swift in Sources */,
+				B1000000000000000000000F /* OfflineTemplateEngine.swift in Sources */,
 				B10000000000000000000006 /* ContentView.swift in Sources */,
 				B10000000000000000000007 /* AppGroupOutbox.swift in Sources */,
 			);
