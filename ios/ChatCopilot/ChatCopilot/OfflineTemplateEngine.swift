@@ -6,6 +6,72 @@ import Foundation
 /// 完全离线、不联网、不读取其他 App 内容；不替代服务端合规规则与大模型生成。
 enum OfflineTemplateEngine {
 
+    /// 话术体系风格（迷男 M3 / 冷读术 / 温和推拉 / 稳定陪伴）
+    enum ReplyStyle: String, CaseIterable {
+        case auto = "auto"
+        case coldRead = "cold_read"
+        case m3Attract = "m3_attract"
+        case m3Comfort = "m3_comfort"
+        case pushPullSoft = "push_pull_soft"
+        case dailyCompanion = "daily_companion"
+
+        var displayName: String {
+            switch self {
+            case .auto: return "自动"
+            case .coldRead: return "冷读术"
+            case .m3Attract: return "M3 吸引"
+            case .m3Comfort: return "M3 舒适感"
+            case .pushPullSoft: return "温和推拉"
+            case .dailyCompanion: return "稳定陪伴"
+            }
+        }
+    }
+
+    /// 冷读 / M3 / 泡学常见语境的原创健康话术池（不含操控、打压与露骨内容）
+    static let styleTemplates: [ReplyStyle: [String]] = [
+        .coldRead: [
+            "感觉你平时挺会照顾别人情绪的，但自己累了反倒习惯先扛着～我猜得准不准？",
+            "跟你聊{topic}的时候觉得，你不是那种随便附和的人，心里其实有自己的一套标准。",
+            "我有点猜你对外比较松弛、但对真正在意的事还挺认真的，是这样吗？",
+            "你说话总留一点余地，像是习惯先观察再决定要不要敞开心，我理解得对不对？",
+            "感觉你挺喜欢那种不用刻意热闹、但相处起来很自在的关系，{topic}应该也是吧？",
+            "我猜你忙起来会把情绪往后放，等闲下来才慢慢回过神，会不会中？",
+            "你提到{topic}的语气挺轻松的，但好像背后还藏着点自己的小坚持，愿意说说吗？",
+            "像是表面随和、其实对边界挺清楚的人，这点我还挺欣赏的，猜错你纠正我呀～",
+            "我总觉得你更在意「聊得舒服」而不是聊得多热闹，{topic}上是不是也这样？",
+            "感觉你不太爱把话说满，留三分给自己，这种分寸感挺难得的，我猜得靠谱吗？",
+        ],
+        .m3Attract: [
+            "先不急着聊太深～关于{topic}，你第一反应会想到什么？我挺好奇的。",
+            "刚认识就聊{topic}其实挺有意思，感觉你身上有种不急着证明什么的自在。",
+            "我注意到你讲{topic}时挺有画面感的，换个角度说说看？",
+            "不按套路来反而轻松：关于{topic}，我想听你自己的版本～",
+            "先打个招呼～{topic}这个点挺抓人的，我们慢慢聊就好。",
+        ],
+        .m3Comfort: [
+            "聊到{topic}我发现我们节奏很像，都是先把话说舒服了再往前走的人。",
+            "这种不用抢话、也不用硬找话题的相处挺难得的，{topic}就这么慢慢聊吧。",
+            "你说的{topic}让我想到点自己的经历，回头细讲；先听听你那边后来怎么了？",
+            "跟对面这个人聊久了会自然放松下来，大概就是现在这种感觉～",
+            "把{topic}摊开聊聊挺好的，不用急着下结论，我都在听。",
+        ],
+        .pushPullSoft: [
+            "关于{topic}我可能得先保留一点好奇心，等你多说两句再下结论～",
+            "哈哈你这个说法有点意思，我一半赞同、一半还想再听听你怎么圆。",
+            "先不急着夸你，{topic}上我更想看你怎么想，别让我太容易猜透呀。",
+            "有点被你提到{topic}的语气勾住了，不过我慢慢来，不着急～",
+            "你这张牌打得挺有意思，我先接着，{topic}往后还有得聊。",
+        ],
+        .dailyCompanion: [
+            "今天关于{topic}辛苦啦，先歇一会儿，我等你慢慢回～",
+            "不催你，忙完再说就好；{topic}这事我记着呢。",
+            "平平淡淡聊两句也挺好，{topic}不用特意找话题，想到就说。",
+            "我先把自己这边安顿好，你那边舒服了再接着聊{topic}。",
+            "有你在的聊天节奏很稳，{topic}慢慢来就好。",
+        ],
+        .auto: [],
+    ]
+
     // MARK: - 全阶段原创离线模板（非泡学网原文）
 
     static let templates: [StageLabel: [String]] = [
@@ -37,6 +103,41 @@ enum OfflineTemplateEngine {
             "有个轻松的小提议：这周找个你方便的时间，一起围绕{topic}逛逛或吃点东西？你定时间就行。",
             "要是这周末状态不错，要不要把{topic}从线上搬到线下聊聊？完全看你方便，不着急。",
         ],
+        .S5: [
+            "聊了这么久，其实我挺想和你把关系定下来的～不用急，你舒服的节奏就好。",
+            "不想再只停在「聊得来」了，我更想以对象的身份陪着你，你愿意吗？",
+            "关于{topic}我们越来越有默契了，我想认真和你好好相处，名分这事你怎么看？",
+            "我挺喜欢现在这种独占的亲近感，如果可以，我想正式成为你身边的人～",
+            "不给你压力，但想坦白说一句：我对你是认真的，想和你确认关系，慢慢来也行。",
+        ],
+        .S6: [
+            "今天关于{topic}辛苦啦，下班后别太赶，先吃点东西缓一缓～",
+            "我们俩的作息慢慢磨合得挺顺了，下次你忙的时候提前说一声，我就不打扰啦。",
+            "日子过久了才觉得，一起分担{topic}这种小事反而最踏实，谢谢你愿意和我一起扛。",
+            "昨天没及时回你不是不在意，是手头有事；下次我忙完第一时间找你，好不好？",
+            "周末不用安排得很满，一起买个菜、散个步，这种平平淡淡的相处我就挺满足。",
+        ],
+        .S7: [
+            "聊到{topic}时我忽然在想，以后要是能和你一起慢慢规划，好像挺让人安心的。",
+            "不急着定什么大决定，就想让你知道：关于以后的日子，我是把你算进去的。",
+            "我们各自有节奏也没关系，重要的还是遇到事愿意一起商量，{topic}也一样。",
+            "有时候想想，能长期和一个人舒服地相处比一时热闹更难得，我很珍惜你。",
+            "等之后有空，要不要一起把{topic}相关的打算聊聊？不赶时间，慢慢说就好。",
+        ],
+        .S8: [
+            "刚才{topic}上我可能没说清楚，让你不舒服了，我先道个歉，想好好听你说说。",
+            "我有点在意刚才那句话，但更在意你的感受；我们别冷战，慢慢把话说开好吗？",
+            "这件事我们站的角度不太一样，我先不急着辩解，想先弄明白你为什么难受。",
+            "如果刚才我越过了你的边界，你直接告诉我，我改；我不想因为小事伤到我们。",
+            "冷静一下也好，等我们都缓过来再聊{topic}，我一直在，不会消失。",
+        ],
+        .S9: [
+            "今天听你说{topic}，心里有点舍不得，想多陪你一会儿，不用勉强自己撑着。",
+            "累的时候不用总装得没事，靠我歇一会儿就好，我在呢。",
+            "你愿意把这些心事讲给我，我挺珍惜这份信任的，不会随便评判你。",
+            "不一定要说点什么，就这么安安静静待着也挺好，我陪着你。",
+            "不管{topic}顺不顺，我都站在你这边，慢慢来，我们一起过。",
+        ],
         .UNKNOWN: [
             "嗯嗯，我听明白了～关于{topic}，你是更想随便聊聊，还是希望我帮忙一起想想？",
             "收到～说到{topic}，我这边也有一点想法，不过先听听你的：你更在意哪一部分？",
@@ -51,6 +152,11 @@ enum OfflineTemplateEngine {
         .S2: ["最近", "工作", "周末", "习惯", "分享", "聊聊", "回问", "安排", "节奏", "忙不忙"],
         .S3: ["舒服", "惦记", "开心", "亲近", "默契", "慢慢来", "暖", "聊得来", "想你", "喜欢和你"],
         .S4: ["有空", "一起", "咖啡", "坐坐", "方便", "见面", "约", "喝杯", "出来", "邀约"],
+        .S5: ["确定关系", "在一起", "男朋友", "女朋友", "名分", "正式", "只对你", "专属", "认真"],
+        .S6: ["下班", "作息", "分担", "家务", "纪念日", "日常", "没回消息", "忙", "平淡", "一起过"],
+        .S7: ["以后", "未来", "结婚", "规划", "长期", "长久", "一起养", "打算", "过日子", "城市"],
+        .S8: ["吵架", "生气", "误会", "抱歉", "对不起", "冷战", "不舒服", "边界", "说开", "委屈"],
+        .S9: ["抱抱", "陪我", "累了", "难过", "心事", "信任", "安心", "脆弱", "靠一会", "撑着"],
     ]
 
     private static let topicKeywords = [
@@ -84,7 +190,8 @@ enum OfflineTemplateEngine {
         let corpus = ([target] + recent.suffix(3).map { $0.text }).joined(separator: " ")
         var best: StageLabel = .UNKNOWN
         var bestScore = 0
-        for (stage, words) in stageLexicon {
+        for stage in StageLabel.allCases where stage != .UNKNOWN {
+            let words = stageLexicon[stage] ?? []
             let s = words.filter { corpus.contains($0) }.count
             if s > bestScore {
                 bestScore = s
@@ -116,11 +223,14 @@ enum OfflineTemplateEngine {
         recent: [IncomingMessage],
         manual: StageLabel?,
         tone: ToneProfile,
-        count: Int = 5
+        count: Int = 5,
+        style: ReplyStyle = .auto
     ) -> (stage: StageLabel, texts: [String], styles: [String]) {
         let stage = classify(target: target, recent: recent, manual: manual)
         let topic = topic(from: target)
-        let pool = templates[stage] ?? templates[.UNKNOWN]!
+        let basePool = templates[stage] ?? templates[.UNKNOWN]!
+        let styledPool = styleTemplates[style]?.map { $0.replacingOccurrences(of: "{topic}", with: topic) } ?? []
+        let pool = styledPool.isEmpty ? basePool : styledPool + basePool.filter { !styledPool.contains($0) }
         let stylePool = tone.humor >= 0.7 ? styleByTone["humor"]!
             : (tone.formality >= 0.7 ? styleByTone["formal"]! : styleByTone["default"]!)
         let targetGrams = bigrams(target)
