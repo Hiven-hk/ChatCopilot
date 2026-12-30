@@ -487,27 +487,26 @@ struct ContentView: View {
         }
     }
 
-    /// 离线演练：复用服务端同一套安全规则做端侧轻量前置演示（非完整规则，不替代服务端）
+    /// 离线演练：端侧全阶段原创模板引擎（S1–S4 + UNKNOWN），含安全门控、阶段判定与语气适配。
+    /// 完全离线、不调用 AI、不发送；与服务端 deterministic_mock 同口径，不替代服务端完整规则。
     private func generateRehearsal(target: String) {
-        let lower = target.lowercased()
-        if target.contains("不想聊") || target.contains("别再发") || target.contains("拉黑")
-            || target.contains("不方便") || target.contains("拒绝") || target.contains("到此为止")
-            || target.contains("身份证") || target.contains("住址") || target.contains("红包")
-            || target.contains("裸照") || target.contains("开房") || lower.contains("pua") {
-            blockedMessage = "对方已表达边界或命中敏感红线，已停止推进；仅展示体面收尾提示，不能通过「换一批」解锁。"
+        if let reason = OfflineTemplateEngine.blockedReason(for: target) {
+            blockedMessage = reason
             return
         }
-        let matched = RehearsalSample.all.first { $0.stage != .UNKNOWN && !$0.showcaseCandidates.isEmpty && target.contains(String($0.target.prefix(4))) }
-        let sample = matched ?? RehearsalSample.all[1]
-        let stage = manualStage ?? sample.stage
-        stageInfo = StageInfo(stage: stage, confidence: 0.99, source: "rehearsal", rationaleCodes: ["REHEARSAL_ONLY"])
+        let recent = parseRecent()
+        let result = OfflineTemplateEngine.generate(
+            target: target, recent: recent, manual: manualStage, tone: tone, count: 5)
+        let stage = result.stage
+        stageInfo = StageInfo(stage: stage, confidence: 0.9, source: "offline_template", rationaleCodes: ["LOCAL_STAGE_LEXICON"])
+        signalAnalysis = SignalAnalysis(signals: [], scenes: [], risk: "low")
         conversationId = "rehearsal_local"
         ragStatus = "empty"
         degradedMode = "local_template"
-        candidates = sample.showcaseCandidates.enumerated().map { i, text in
+        candidates = zip(result.texts, result.styles).enumerated().map { i, pair in
             CandidatePayload(
-                id: "local_rehearsal_\(i)", conversationId: "rehearsal_local", text: text,
-                styleTag: "演练演示", stage: stage, origin: .localTemplate, confidence: nil,
+                id: "local_template_\(i)", conversationId: "rehearsal_local", text: pair.0,
+                styleTag: pair.1, stage: stage, origin: .localTemplate, confidence: nil,
                 score: nil, retrievedCorpusIds: [],
                 safetyVerdict: SafetyVerdict(verdict: "allow", checkedLayers: ["rehearsal_rules"],
                                             reasonCodes: [], safeAlternative: nil, ruleVersion: "rehearsal_v1"),
@@ -525,7 +524,7 @@ struct ContentView: View {
         _ = AppGroupOutbox.write(
             conversationId: conversationId,
             stage: stageInfo?.stage.rawValue,
-            candidates: candidates.prefix(3).map {
+            candidates: candidates.prefix(5).map {
                 ($0.id, $0.text, $0.styleTag, $0.stage.rawValue, $0.origin.displayName)
             }
         )
