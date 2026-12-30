@@ -129,7 +129,7 @@ final class APIClient {
             if let body {
                 req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
                 // 字典已用 snake_case 键，避免二次转换
-                req.httpBody = try encoder.encode(AnyEncodable(body))
+                req.httpBody = try encoder.encode(JSONAny(body))
             }
 
             do {
@@ -167,10 +167,37 @@ final class APIClient {
     }
 }
 
-private struct AnyEncodable: Encodable {
-    private let encodeClosure: (Encoder) throws -> Void
-    init(_ wrapped: Encodable) {
-        encodeClosure = wrapped.encode(to:)
+/// 递归编码 [String: Any] / [Any] 等异构 JSON 值（Swift 的 [String: Any] 本身不服从 Encodable）
+private struct JSONAny: Encodable {
+    let value: Any
+    init(_ value: Any) { self.value = value }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        if value is NSNull {
+            try container.encodeNil()
+            return
+        }
+        switch value {
+        case let v as [String: Any]:
+            var dict: [String: JSONAny] = [:]
+            for (key, sub) in v { dict[key] = JSONAny(sub) }
+            try container.encode(dict)
+        case let v as [Any]:
+            try container.encode(v.map { JSONAny($0) })
+        case let v as String:
+            try container.encode(v)
+        case let v as Bool:
+            try container.encode(v)
+        case let v as Int:
+            try container.encode(v)
+        case let v as Double:
+            try container.encode(v)
+        default:
+            throw EncodingError.invalidValue(
+                value,
+                EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "Unsupported JSON value")
+            )
+        }
     }
-    func encode(to encoder: Encoder) throws { try encodeClosure(encoder) }
 }
