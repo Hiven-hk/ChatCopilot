@@ -40,7 +40,7 @@ class Settings:
     message_max_chars: int = 2000
     candidate_max_chars: int = 300
     candidate_count_a: int = 5
-    candidate_count_k: int = 3
+    candidate_count_k: int = 5
     max_retrieved_ids_a: int = 6
     max_retrieved_ids_k: int = 3
 
