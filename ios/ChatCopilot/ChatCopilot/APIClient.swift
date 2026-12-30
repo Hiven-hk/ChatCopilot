@@ -36,9 +36,11 @@ final class APIClient {
         stageHint: StageHint?,
         tone: ToneProfile,
         scenario: String = "A",
-        consent: ConsentFlags
+        consent: ConsentFlags,
+        style: String = "auto"
     ) async throws -> (CandidatesResponse, String) {
         let body: [String: Any] = [
+            "style": style,
             "conversation_id": "conv_" + String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(20)),
             "target_message": ["text": target, "source": "userPaste"],
             "recent_messages": recent.map { ["role": $0.role, "text": $0.text, "source": $0.source, "created_at": $0.createdAt] },
