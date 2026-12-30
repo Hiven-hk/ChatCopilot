@@ -5,6 +5,7 @@ struct ContentView: View {
     @State private var targetText = ""
     @State private var recentText = ""
     @State private var manualStage: StageLabel? = nil
+    @State private var replyStyle: OfflineTemplateEngine.ReplyStyle = .auto
     @State private var tone = ToneProfile()
     @State private var consent = LocalStore.shared.consent
     @State private var rehearsal = LocalStore.shared.rehearsalMode
@@ -187,10 +188,19 @@ struct ContentView: View {
                 Text("阶段").font(.caption.weight(.semibold))
                 Picker("", selection: $manualStage) {
                     Text("自动识别").tag(Optional<StageLabel>.none)
-                    ForEach([StageLabel.S1, .S2, .S3, .S4]) { Text($0.displayName).tag(Optional($0)) }
+                    ForEach([StageLabel.S1, .S2, .S3, .S4, .S5, .S6, .S7, .S8, .S9]) { Text($0.displayName).tag(Optional($0)) }
                 }
                 .pickerStyle(.menu)
             }
+            HStack {
+                Text("话术体系").font(.caption.weight(.semibold))
+                Picker("", selection: $replyStyle) {
+                    ForEach(OfflineTemplateEngine.ReplyStyle.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.menu)
+            }
+            Text("已加载 S1–S9 全阶段模板 + 迷男 M3 / 冷读术 / 温和推拉 / 稳定陪伴风格，每次至少 5 条候选。")
+                .font(.caption2).foregroundStyle(.secondary)
             Text("阶段由最新回复与连续上下文信号判定，不按轮次硬切；明确拒绝/冷淡时强制停止推进，手动覆盖不能绕过门控。")
                 .font(.caption2).foregroundStyle(.secondary)
         }
@@ -467,7 +477,7 @@ struct ContentView: View {
         do {
             let (resp, degraded) = try await APIClient.shared.fetchCandidates(
                 target: target, recent: parseRecent(), stageHint: hint,
-                tone: tone, consent: consent)
+                tone: tone, consent: consent, style: replyStyle.rawValue)
             conversationId = resp.conversationId
             stageInfo = resp.stage
             signalAnalysis = resp.analysis
@@ -496,7 +506,7 @@ struct ContentView: View {
         }
         let recent = parseRecent()
         let result = OfflineTemplateEngine.generate(
-            target: target, recent: recent, manual: manualStage, tone: tone, count: 5)
+            target: target, recent: recent, manual: manualStage, tone: tone, count: 5, style: replyStyle)
         let stage = result.stage
         stageInfo = StageInfo(stage: stage, confidence: 0.9, source: "offline_template", rationaleCodes: ["LOCAL_STAGE_LEXICON"])
         signalAnalysis = SignalAnalysis(signals: [], scenes: [], risk: "low")
