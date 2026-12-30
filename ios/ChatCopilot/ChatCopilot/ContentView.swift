@@ -47,7 +47,7 @@ struct ContentView: View {
                 .padding(16)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("聊天回复助手 · 阶段 A")
+            .navigationTitle("聊天回复助手")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -84,7 +84,7 @@ struct ContentView: View {
                  : "正常工作：仅本主体 App 出网生成；不会自动发送，不会读取其他 App 聊天记录。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text("阶段 B：生成后自动写入 App Group，切到「聊天回复助手」键盘即可只读点选插入；键盘零外网、无需完全访问。")
+            Text("键盘用法：把对方消息粘贴到输入框 → 切到「聊天回复助手」键盘自动出 5 条候选 → 点一条直接替换；键盘零外网、无需完全访问。")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -495,7 +495,7 @@ struct ContentView: View {
     private var settingsView: some View {
         NavigationStack {
             Form {
-                Section("服务端连接（阶段 A 本机调试）") {
+                Section("服务端连接") {
                     TextField("https://你的服务端/v1 或 http://127.0.0.1:8787/v1", text: $baseURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -525,11 +525,11 @@ struct ContentView: View {
                     }
                 }
                 Section("键盘启用（无需完全访问）") {
-                    Text("iPhone：设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 选「聊天回复助手」；在本 App 生成候选后，切到该键盘即可只读点选插入。密码框等安全输入框由系统强制使用系统键盘。")
+                    Text("iPhone：设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 选「聊天回复助手」。用法：把对方消息粘贴到输入框，切到该键盘自动出 5 条候选，点一条直接替换。密码框等安全输入框由系统强制使用系统键盘。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("版本") {
-                    Text("阶段 B · schema v1 · 主体 App + AI 生成 + App Group 只读键盘")
+                    Text("主体 App + AI 生成 + 离线键盘 · schema v1")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
