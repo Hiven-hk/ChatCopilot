@@ -119,6 +119,17 @@ class SimHandler(BaseHTTPRequestHandler):
             self._send(404, {"code": 404, "message": "index.html 不存在"})
             return
 
+        # 识别挑战纯逻辑核心（供页面 <script src> 加载；同时被 node --test 复用）
+        if method == "GET" and path == "/challenge_core.js":
+            js = os.path.join(SIM_DIR, "challenge_core.js")
+            if os.path.isfile(js):
+                with open(js, "rb") as f:
+                    self._send(200, f.read(), "application/javascript; charset=utf-8")
+                self._record("UI", path, 200, int((time.monotonic() - started) * 1000))
+                return
+            self._send(404, {"code": 404, "message": "challenge_core.js 不存在"})
+            return
+
         # 模拟 App Group outbox：主体写、键盘只读
         if method == "GET" and path == "/sim/outbox":
             self._send(200, read_outbox())
