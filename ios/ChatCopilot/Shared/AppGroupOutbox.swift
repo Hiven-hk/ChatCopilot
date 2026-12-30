@@ -6,7 +6,7 @@ import Foundation
 enum AppGroupOutbox {
     static let fileName = "outbox.json"
     static let maxAgeSeconds: TimeInterval = 2 * 60 * 60 // 2h TTL
-    static let maxCandidates = 3
+    static let maxCandidates = 5
 
     /// 候选 group ID：BariStore / SideStore / AltStore 重签时可能给 group ID 追加 Team ID，
     /// 因此按顺序尝试多个候选，任一可读即用。
