@@ -120,6 +120,26 @@ class SimulatorE2ETests(unittest.TestCase):
         self.assertIn("API", kinds)
         self.assertIn("APP_GROUP", kinds)
 
+    def test_05_challenge_assets_served(self):
+        """识别挑战：页面挂载点 + 纯逻辑核心脚本可被同源加载。"""
+        with urllib.request.urlopen(BASE + "/", timeout=5) as r:
+            html = r.read().decode("utf-8")
+        self.assertIn('id="challengeCard"', html)
+        self.assertIn('src="challenge_core.js"', html)
+        self.assertIn("startChallenge", html)
+        self.assertIn("renderChallenge", html)
+        with urllib.request.urlopen(BASE + "/challenge_core.js", timeout=5) as r:
+            js = r.read().decode("utf-8")
+            ctype = r.headers.get("Content-Type", "")
+        self.assertEqual(r.status, 200)
+        self.assertIn("javascript", ctype)
+        for marker in ("newSession", "answer", "grade", "pickHealthy", "spotTactic", "identifySignal"):
+            self.assertIn(marker, js)
+        # 题库内容与边界：只识别套路，不含露骨描写或绕过拒绝的话术
+        self.assertIn("绕过拒绝", js)
+        self.assertIn("露骨内容请求", js)
+        self.assertNotIn("裸照", js)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
