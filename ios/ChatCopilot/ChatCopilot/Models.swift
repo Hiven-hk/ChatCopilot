@@ -3,7 +3,7 @@ import Foundation
 // 对齐 output/wave1/05-engineering-architecture.md §4 核心数据结构（阶段 A 子集）
 
 enum StageLabel: String, Codable, CaseIterable, Identifiable {
-    case S1, S2, S3, S4, UNKNOWN
+    case S1, S2, S3, S4, S5, S6, S7, S8, S9, UNKNOWN
     var id: String { rawValue }
     var displayName: String {
         switch self {
@@ -11,6 +11,11 @@ enum StageLabel: String, Codable, CaseIterable, Identifiable {
         case .S2: return "S2 舒适感与信息交换"
         case .S3: return "S3 联系感与暧昧升温"
         case .S4: return "S4 邀约推进"
+        case .S5: return "S5 确认关系与专属感"
+        case .S6: return "S6 稳定相处与日常磨合"
+        case .S7: return "S7 长期经营与未来规划"
+        case .S8: return "S8 矛盾修复与沟通"
+        case .S9: return "S9 深度陪伴与亲密信任"
         case .UNKNOWN: return "未识别"
         }
     }
