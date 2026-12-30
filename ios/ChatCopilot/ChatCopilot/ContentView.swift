@@ -25,6 +25,7 @@ struct ContentView: View {
     @State private var copiedId: String?
     @State private var showingSettings = false
     @State private var showingHistory = false
+    @State private var challenge: ChallengeEngine.Session? = nil
 
     private let store = LocalStore.shared
 
@@ -35,6 +36,7 @@ struct ContentView: View {
                     headerCard
                     consentCard
                     rehearsalSamplesCard
+                    if rehearsal { challengeCard }
                     contextCard
                     toneCard
                     actionRow
@@ -147,6 +149,141 @@ struct ContentView: View {
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    // MARK: - 识别挑战（演练模式内的离线小游戏）
+
+    private var challengeCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("识别挑战").font(.subheadline.weight(.semibold))
+                Text(challengeBadge).font(.caption2)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Color.gray.opacity(0.15), in: Capsule())
+                Spacer()
+                if let s = challenge {
+                    Text("得分 \(s.score)" + (s.combo > 1 ? " · 连击 \(s.combo)" : ""))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            if let s = challenge {
+                if s.isShowingResult {
+                    challengeResultView(s)
+                } else if s.index < s.questions.count {
+                    challengeQuestionView(s, s.questions[s.index])
+                }
+            } else {
+                Text("10 题一局：认出套路、越界和健康回应。答对连击加分，答错会解释为什么。")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button {
+                    challenge = ChallengeEngine.newSession()
+                } label: {
+                    Label("开始挑战（10 题）", systemImage: "target").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(12)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var challengeBadge: String {
+        guard let s = challenge else { return "未开始" }
+        if s.isShowingResult { return "已完成" }
+        return "第 \(s.index + 1)/\(s.questions.count) 题"
+    }
+
+    private func challengeQuestionView(_ s: ChallengeEngine.Session, _ q: ChallengeEngine.Question) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(q.prompt).font(.footnote.weight(.semibold))
+            Text(q.ask + " · " + q.tag).font(.caption2).foregroundStyle(.secondary)
+            ForEach(Array(q.options.enumerated()), id: \.offset) { i, opt in
+                Button {
+                    answerChallenge(i)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(opt).font(.caption).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(challengeOptionFill(s, q, i), in: RoundedRectangle(cornerRadius: 9))
+                }
+                .buttonStyle(.plain)
+                .disabled(s.selected != nil)
+            }
+            if let sel = s.selected {
+                let ok = sel == q.answer
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(ok ? "答对了 +\(s.lastGain)" : "答错了，正确答案是第 \(q.answer + 1) 项")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(ok ? Color.green : Color.orange)
+                    Text(q.explain).font(.caption2)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background((ok ? Color.green : Color.orange).opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                Button {
+                    advanceChallenge()
+                } label: {
+                    Text(s.finished ? "查看结果" : "下一题").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    private func challengeOptionFill(_ s: ChallengeEngine.Session, _ q: ChallengeEngine.Question, _ i: Int) -> Color {
+        guard let sel = s.selected else { return Color.gray.opacity(0.10) }
+        if i == q.answer { return Color.green.opacity(0.18) }
+        if i == sel { return Color.red.opacity(0.15) }
+        return Color.gray.opacity(0.05)
+    }
+
+    private func challengeResultView(_ s: ChallengeEngine.Session) -> some View {
+        let g = ChallengeEngine.grade(correct: s.correctCount, total: s.questions.count)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 2) {
+                Text(g.letter).font(.system(size: 34, weight: .heavy)).foregroundStyle(.blue)
+                Text(g.label).font(.footnote.weight(.semibold))
+                Text("得分 \(s.score) · 答对 \(s.correctCount)/\(s.questions.count) · 最高连击 \(s.bestCombo)")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            if !s.wrong.isEmpty {
+                Text("错题回顾（\(s.wrong.count) 题）").font(.caption.weight(.semibold))
+                ForEach(s.wrong) { w in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(w.prompt).font(.caption2.weight(.semibold))
+                        if let q = s.questions.first(where: { $0.id == w.id }) {
+                            Text("正确：\(q.options[w.answer])").font(.caption2).foregroundStyle(.green)
+                        }
+                        Text(w.explain).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.gray.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            Button {
+                challenge = ChallengeEngine.newSession()
+            } label: {
+                Label("再来一局", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private func answerChallenge(_ option: Int) {
+        guard var s = challenge else { return }
+        s.answer(option)
+        challenge = s
+    }
+
+    private func advanceChallenge() {
+        guard var s = challenge else { return }
+        s.advance()
+        challenge = s
     }
 
     // MARK: - 上下文输入
@@ -497,7 +634,7 @@ struct ContentView: View {
         }
     }
 
-    /// 离线演练：端侧全阶段原创模板引擎（S1–S4 + UNKNOWN），含安全门控、阶段判定与语气适配。
+    /// 离线演练：端侧全阶段原创模板引擎（S1–S9 + UNKNOWN，含迷男/冷读/泡学风格标签），含安全门控、阶段判定与语气适配。
     /// 完全离线、不调用 AI、不发送；与服务端 deterministic_mock 同口径，不替代服务端完整规则。
     private func generateRehearsal(target: String) {
         if let reason = OfflineTemplateEngine.blockedReason(for: target) {
