@@ -237,7 +237,7 @@ final class KeyboardViewController: UIInputViewController {
             btn.layer.borderWidth = 1
             btn.layer.borderColor = UIColor.systemBlue.withAlphaComponent(0.25).cgColor
             var cfg = UIButton.Configuration.plain()
-            cfg.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, right: 10)
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
             cfg.titleAlignment = .leading
             btn.configuration = cfg
             btn.titleLabel?.font = .systemFont(ofSize: heightState == .expanded ? 14 : 12, weight: .medium)
