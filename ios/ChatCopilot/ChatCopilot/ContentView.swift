@@ -44,6 +44,7 @@ struct ContentView: View {
                 }
                 .padding(16)
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("聊天回复助手 · 阶段 A")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -57,6 +58,8 @@ struct ContentView: View {
             .sheet(isPresented: $showingSettings) { settingsView }
             .sheet(isPresented: $showingHistory) { historyView }
         }
+        // 点空白处收起键盘（与微信一致）；落在输入框上的点击照常唤起键盘
+        .background(TapOutsideDismissKeyboard().frame(width: 1, height: 1))
     }
 
     // MARK: - 顶部状态
@@ -679,3 +682,64 @@ struct ContentView: View {
 }
 
 #Preview { ContentView() }
+
+/// 点空白处收起键盘（与微信一致）：在宿主窗口上挂一个不吞触摸的点击手势。
+/// 落在输入控件（UITextView / UITextField）及其子视图上的点击交还系统处理，其余位置收起键盘。
+private struct TapOutsideDismissKeyboard: UIViewRepresentable {
+    final class Host: UIView {
+        var onMove: ((UIWindow?) -> Void)?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            onMove?(window)
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        private var tap: UITapGestureRecognizer?
+
+        @objc func handleTap() {
+            UIApplication.shared.sendAction(
+                #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            var view = touch.view
+            while let current = view {
+                if current is UITextView || current is UITextField { return false }
+                view = current.superview
+            }
+            return true
+        }
+
+        func attach(to window: UIWindow?) {
+            if let old = tap {
+                old.view?.removeGestureRecognizer(old)
+                tap = nil
+            }
+            guard let window else { return }
+            let recognizer = UITapGestureRecognizer(target: self, action: #selector(handleTap))
+            recognizer.cancelsTouchesInView = false
+            recognizer.delegate = self
+            window.addGestureRecognizer(recognizer)
+            tap = recognizer
+        }
+
+        deinit {
+            if let old = tap { old.view?.removeGestureRecognizer(old) }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> Host {
+        let view = Host()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.onMove = { [weak coordinator = context.coordinator] window in
+            coordinator?.attach(to: window)
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: Host, context: Context) {}
+}
