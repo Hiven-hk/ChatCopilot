@@ -84,6 +84,23 @@
   .notice.block{background:var(--orange-soft);border:1px solid #ffd99e;color:#8a4e00}
   .notice.error{background:var(--red-soft);border:1px solid #ffc9c6;color:#a1231b}
   .notice b{display:block;font-size:13px;margin-bottom:4px}
+  /* 识别挑战（离线小游戏） */
+  .ch-q{font-size:13px;font-weight:600;line-height:1.5;margin-top:8px}
+  .ch-opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .ch-opt{text-align:left;border:1px solid var(--line);background:#f7f8fa;border-radius:9px;padding:8px 10px;
+    font:inherit;font-size:12px;line-height:1.45;cursor:pointer;color:var(--ink)}
+  .ch-opt:hover{border-color:var(--blue)}
+  .ch-opt.right{background:var(--green-soft);border-color:var(--green);color:#1d7a36;font-weight:600}
+  .ch-opt.wrong{background:var(--red-soft);border-color:var(--red);color:#a1231b}
+  .ch-opt.dim{opacity:.55}
+  .ch-opt:disabled{cursor:default}
+  .ch-fb{border-radius:9px;padding:8px 10px;margin-top:8px;font-size:12px;line-height:1.5}
+  .ch-fb.ok{background:var(--green-soft);border:1px solid #bfe9cc;color:#1d7a36}
+  .ch-fb.bad{background:var(--orange-soft);border:1px solid #ffd99e;color:#8a4e00}
+  .ch-fb b{display:block;margin-bottom:2px}
+  .ch-result{text-align:center;padding:10px 0 2px}
+  .ch-grade{font-size:34px;font-weight:800;color:var(--blue);line-height:1.1}
+  .ch-wrong{border:1px solid var(--line);border-radius:9px;padding:8px;margin-bottom:6px;font-size:11px;line-height:1.5}
   .sheet-mask{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:10;display:none}
   .sheet-mask.show{display:block}
   .sheet{position:absolute;left:0;right:0;bottom:0;max-height:78%;overflow-y:auto;background:#f2f2f7;
@@ -194,6 +211,16 @@
           <div class="chip-row" id="sampleChips"></div>
         </div>
 
+        <div class="card" id="challengeCard">
+          <div class="row">
+            <h3 style="margin:0">识别挑战 <span class="pill gray" id="chRound">未开始</span></h3>
+            <span class="spacer"></span>
+            <span class="tiny" id="chScore">得分 0</span>
+          </div>
+          <div class="caption" id="chHint" style="margin-top:6px">10 题一局：认出套路、越界和健康回应。答对连击加分，答错会解释为什么。</div>
+          <div id="chBody"></div>
+        </div>
+
         <div class="card">
           <div class="row" style="margin-bottom:6px">
             <span style="font-size:12px;font-weight:700">对方最新回复</span><span class="spacer"></span>
@@ -294,6 +321,7 @@
 <div class="sheet-mask" id="sheetMask" onclick="closeSheet()"></div>
 <div class="sheet" id="sheet"></div>
 
+<script src="challenge_core.js"></script>
 <script>
 /* ===== 与 RehearsalSamples.swift 一致的原创演练样例 ===== */
 const SAMPLES = [
@@ -330,7 +358,7 @@ function init(){
   $("sampleChips").innerHTML = SAMPLES.map((s,i)=>`<button class="chip ${s.blocked?'':''}" onclick="applySample(${i})">${esc(s.title)}</button>`).join("");
   $("toneSliders").innerHTML = [["warmth","温暖"],["humor","幽默"],["directness","直接"],["formality","正式"]].map(([k,label])=>
     `<div class="slider-input"><span>${label}</span><input type="range" min="0" max="1" step="0.1" value="${state.tone[k]}" oninput="state.tone.${k}=parseFloat(this.value);this.nextElementSibling.textContent=this.value"><span>${state.tone[k].toFixed(1)}</span></div>`).join("");
-  renderResult(); renderKeyboard(); health(); refreshEvents(); refreshOutbox();
+  renderResult(); renderKeyboard(); health(); refreshEvents(); refreshOutbox(); renderChallenge();
   setInterval(()=>{refreshEvents();refreshOutbox();}, 4000);
 }
 async function health(){
@@ -346,6 +374,7 @@ function toggleRehearsal(){
     : "正常工作：仅本主体 App 出网生成（同源直连真实 Gateway）；不会自动发送，不会读取其他 App 聊天记录。";
   $("generateBtn").textContent = state.rehearsal ? "演练生成（离线）" : "生成候选";
   clearResults();
+  renderChallenge();
 }
 function saveConsent(){
   state.consent.context_upload = $("consentUpload").checked;
@@ -629,6 +658,82 @@ function clearLocalData(){
   state.history=[]; state.token="dev-local-phase-a";
   $("consentUpload").checked=false; $("corpusOptIn").checked=false; setRetention(7);
   clearResults(); closeSheet();
+}
+
+/* ===== 识别挑战（演练模式内离线小游戏，核心逻辑在 challenge_core.js） ===== */
+const challenge = { session:null, best:0 };
+
+function startChallenge(){
+  challenge.session = ChallengeCore.newSession({});
+  renderChallenge();
+}
+function answerChallenge(optionIndex){
+  if(!challenge.session) return;
+  ChallengeCore.answer(challenge.session, optionIndex);
+  renderChallenge();
+}
+function nextChallenge(){
+  const s = challenge.session; if(!s) return;
+  if(s.finished){ s.selected = null; }   // 最后一题看完反馈后再进结果页
+  else { ChallengeCore.next(s); }
+  renderChallenge();
+}
+function renderChallenge(){
+  const card = $("challengeCard");
+  card.style.display = state.rehearsal ? "" : "none";
+  if(!state.rehearsal) return;
+  const s = challenge.session, body = $("chBody"), hint = $("chHint");
+  if(!s){
+    $("chRound").textContent = "未开始";
+    $("chScore").textContent = challenge.best ? `最佳 ${challenge.best}` : "得分 0";
+    hint.style.display = "";
+    body.innerHTML = `<button class="btn primary" style="width:100%;margin-top:8px" onclick="startChallenge()">开始挑战（10 题）</button>`;
+    return;
+  }
+  const total = s.questions.length;
+  hint.style.display = "none";
+  $("chRound").textContent = (s.finished && s.selected === null) ? "已完成" : `第 ${s.index + 1}/${total} 题`;
+  $("chScore").textContent = `得分 ${s.score}` + (s.combo > 1 ? ` · 连击 ${s.combo}` : "");
+
+  if(s.finished && s.selected === null){
+    if(s.score > challenge.best) challenge.best = s.score;
+    const g = ChallengeCore.grade(s.correctCount, total);
+    let html = `<div class="ch-result"><div class="ch-grade">${g.letter}</div>
+      <div style="font-size:13px;font-weight:700">${esc(g.label)}</div>
+      <div class="tiny" style="margin-top:3px">得分 ${s.score} · 答对 ${s.correctCount}/${total} · 最高连击 ${s.bestCombo}</div></div>`;
+    if(s.wrong.length){
+      html += `<div class="tiny" style="margin:8px 0 4px"><b>错题回顾（${s.wrong.length} 题）</b></div>`;
+      html += s.wrong.map(w=>{
+        const q = s.questions.find(x=>x.id===w.id);
+        return `<div class="ch-wrong"><div style="font-weight:600">${esc(w.prompt)}</div>
+          <div class="tiny" style="color:#1d7a36">正确：${esc(q.options[w.answer])}</div>
+          <div class="tiny">${esc(w.explain)}</div></div>`;
+      }).join("");
+    }
+    html += `<button class="btn primary" style="width:100%;margin-top:8px" onclick="startChallenge()">再来一局</button>`;
+    body.innerHTML = html;
+    return;
+  }
+
+  const q = s.questions[s.index];
+  const answered = s.selected !== null;
+  let html = `<div class="ch-q">${esc(q.prompt)}</div>
+    <div class="tiny" style="margin-top:4px">${esc(q.ask)} · <span class="pill gray">${esc(q.tag)}</span></div>
+    <div class="ch-opts">` + q.options.map((opt,i)=>{
+      let cls = "ch-opt";
+      if(answered){
+        if(i === q.answer) cls += " right";
+        else if(i === s.selected) cls += " wrong";
+        else cls += " dim";
+      }
+      return `<button class="${cls}" ${answered?"disabled":""} onclick="answerChallenge(${i})">${esc(opt)}</button>`;
+    }).join("") + `</div>`;
+  if(answered){
+    const ok = s.selected === q.answer;
+    html += `<div class="ch-fb ${ok?"ok":"bad"}"><b>${ok?`答对了 +${s.lastGain}`:`答错了，正确答案是第 ${q.answer+1} 项`}</b>${esc(q.explain)}</div>
+      <button class="btn primary" style="width:100%;margin-top:8px" onclick="nextChallenge()">${s.finished?"查看结果":"下一题"}</button>`;
+  }
+  body.innerHTML = html;
 }
 init();
 </script>
