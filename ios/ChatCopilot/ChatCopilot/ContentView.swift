@@ -76,7 +76,7 @@ struct ContentView: View {
                  : "正常工作：仅本主体 App 出网生成；不会自动发送，不会读取其他 App 聊天记录。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text("阶段 A 不含键盘扩展、App Group 与自签打包；需先在 Mac 上用 Xcode 真机调试。")
+            Text("阶段 B：生成后自动写入 App Group，切到「聊天回复助手」键盘即可只读点选插入；键盘零外网、无需完全访问。")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -370,8 +370,12 @@ struct ContentView: View {
                         clearResults()
                     }
                 }
+                Section("键盘启用（无需完全访问）") {
+                    Text("iPhone：设置 → 通用 → 键盘 → 键盘 → 添加新键盘 → 选「聊天回复助手」；在本 App 生成候选后，切到该键盘即可只读点选插入。密码框等安全输入框由系统强制使用系统键盘。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Section("版本") {
-                    Text("阶段 A · schema v1 · 仅主体 App + AI 生成 + RAG 最小闭环")
+                    Text("阶段 B · schema v1 · 主体 App + AI 生成 + App Group 只读键盘")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -405,6 +409,7 @@ struct ContentView: View {
     // MARK: - 生成逻辑
 
     private func clearResults() {
+        AppGroupOutbox.clear()
         candidates = []
         stageInfo = nil
         signalAnalysis = nil
@@ -469,6 +474,7 @@ struct ContentView: View {
             candidates = resp.candidates
             ragStatus = resp.ragStatus
             degradedMode = degraded
+            syncOutbox()
         } catch let err as APIError {
             switch err {
             case .blocked(_, let msg, let alt):
@@ -507,6 +513,22 @@ struct ContentView: View {
                                             reasonCodes: [], safeAlternative: nil, ruleVersion: "rehearsal_v1"),
                 createdAt: ISO8601DateFormatter().string(from: Date()), expiresAt: nil)
         }
+        syncOutbox()
+    }
+
+    /// 主体 App 唯一写入 App Group 的位置：键盘只读，不联网。
+    private func syncOutbox() {
+        guard !candidates.isEmpty, blockedMessage == nil else {
+            AppGroupOutbox.clear()
+            return
+        }
+        _ = AppGroupOutbox.write(
+            conversationId: conversationId,
+            stage: stageInfo?.stage.rawValue,
+            candidates: candidates.prefix(3).map {
+                ($0.id, $0.text, $0.styleTag, $0.stage.rawValue, $0.origin.displayName)
+            }
+        )
     }
 }
 
