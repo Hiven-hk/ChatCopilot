@@ -50,6 +50,14 @@ jobs:
       - name: Run phase A server acceptance tests
         run: python3 -m unittest discover -s server/tests -t . -v
 
+      - name: Verify keyboard extension zero-network and no-full-access
+        run: |
+          set -e
+          ! grep -RInE 'URLSession|URLRequest|NSURLSession|CFNetwork|RequestsOpenAccess[[:space:]]*</key>[[:space:]]*<true' ios/ChatCopilot/ChatCopilotKeyboard/
+          grep -q 'com.apple.keyboard-service' ios/ChatCopilot/ChatCopilotKeyboard/Info.plist
+          grep -q '<false/>' ios/ChatCopilot/ChatCopilotKeyboard/Info.plist
+          echo "keyboard compliance static check OK"
+
   # 产物：未签名 IPA（下载后在手机上用 BariStore / Sideloadly 以免费 Apple ID 重签安装）
   # 说明：只做无签名 Release 构建，CI 里不保存任何 Apple 账号或证书。
   ios-unsigned-ipa:
@@ -83,6 +91,12 @@ jobs:
             exit 1
           fi
           echo "APP=$APP"
+          test -d "$APP/PlugIns/ChatCopilotKeyboard.appex" || {
+            echo "键盘扩展未被嵌入 ChatCopilot.app/PlugIns，请检查 pbxproj 的 Embed App Extensions";
+            find "$APP" -maxdepth 3 | head -40;
+            exit 1;
+          }
+          echo "Keyboard extension embedded OK"
           rm -rf Payload ChatCopilot-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
