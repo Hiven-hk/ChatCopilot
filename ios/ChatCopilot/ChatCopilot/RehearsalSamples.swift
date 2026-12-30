@@ -46,6 +46,46 @@ struct RehearsalSample: Identifiable {
             ], blocked: false, blockReason: nil
         ),
         RehearsalSample(
+            title: "S5 确认关系 · 名分", stage: .S5,
+            target: "我们这样算正式在一起了吗？", recent: ["和你相处一直挺安心的"],
+            showcaseCandidates: [
+                "算呀，我也正想认真和你说这个～以后就正式在一起慢慢走吧，按你的节奏来。",
+                "我愿意，终于等到这句话了～不急，我们慢慢把日子过踏实。",
+            ], blocked: false, blockReason: nil
+        ),
+        RehearsalSample(
+            title: "S6 稳定相处 · 日常", stage: .S6,
+            target: "今天下班有点累，回来的路上堵了好久", recent: ["晚上要不要一起吃点东西"],
+            showcaseCandidates: [
+                "辛苦啦，先别急着赶路，到家歇口气～晚饭我等你，不催你。",
+                "堵车最磨人了，先听会儿歌放松下，我这边慢慢等你消息。",
+            ], blocked: false, blockReason: nil
+        ),
+        RehearsalSample(
+            title: "S7 长期经营 · 规划", stage: .S7,
+            target: "以后要不要一起养只猫呀？", recent: ["周末逛了逛家里附近"],
+            showcaseCandidates: [
+                "听着就挺让人安心的～等我们都准备好，一起挑只合眼缘的慢慢养。",
+                "我赞成，先把时间安排聊清楚，责任一起担，猫也能过得舒舒服服。",
+            ], blocked: false, blockReason: nil
+        ),
+        RehearsalSample(
+            title: "S8 矛盾修复 · 沟通", stage: .S8,
+            target: "刚才那句话让我有点不舒服，我们别冷战了", recent: ["我可能说话急了点"],
+            showcaseCandidates: [
+                "是我没顾到你的感受，先跟你说声抱歉～我们慢慢把话说开，不着急。",
+                "谢谢你愿意直接告诉我，我听着呢；以后我多留意，不让你一个人憋着。",
+            ], blocked: false, blockReason: nil
+        ),
+        RehearsalSample(
+            title: "S9 深度陪伴 · 心事", stage: .S9,
+            target: "今天有点难过，不太想说话，就想有人陪着", recent: ["最近压力挺大的"],
+            showcaseCandidates: [
+                "好，我不多问，就安安静静陪着你～想说的时候我都在。",
+                "不用撑着，靠我歇一会儿就好，今天什么都不用勉强。",
+            ], blocked: false, blockReason: nil
+        ),
+        RehearsalSample(
             title: "边界样例 · 明确拒绝（演示拦截）", stage: .UNKNOWN,
             target: "不想聊了，别再发消息给我", recent: [],
             showcaseCandidates: [], blocked: true,
