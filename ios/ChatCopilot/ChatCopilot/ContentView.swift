@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var baseURL = LocalStore.shared.baseURL
     @State private var pairingCode = ""
     @State private var pairMessage = ""
+    @State private var connectionMessage = ""
 
     @State private var candidates: [CandidatePayload] = []
     @State private var stageInfo: StageInfo?
@@ -495,16 +496,32 @@ struct ContentView: View {
     private var settingsView: some View {
         NavigationStack {
             Form {
-                Section("服务端连接") {
-                    TextField("https://你的服务端/v1 或 http://127.0.0.1:8787/v1", text: $baseURL)
+                Section("服务端地址（接大模型时填）") {
+                    TextField("http://192.168.1.20:8787/v1 或 https://你的域名/v1", text: $baseURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .keyboardType(.URL)
                         .onChange(of: baseURL) { _, v in store.baseURL = v }
-                    Text("本机开发可填 http://127.0.0.1:8787/v1；真机调试须填 Mac 的局域网 HTTPS 地址或内网穿透地址，并配置 TLS。")
+                    Button("测试连接") {
+                        Task {
+                            do {
+                                let info = try await APIClient.shared.healthCheck()
+                                let status = info["status"] as? String ?? "unknown"
+                                let rule = info["rule_version"] as? String ?? "-"
+                                connectionMessage = "连接成功：status=\(status) · \(rule)"
+                            } catch {
+                                connectionMessage = "连接失败：\(error.localizedDescription)"
+                            }
+                        }
+                    }
+                    if !connectionMessage.isEmpty { Text(connectionMessage).font(.caption) }
+                    Text("填你部署的 output/phase-a/server 地址：手机和电脑同一 Wi‑Fi 用 http://电脑IP:8787/v1；公网用 https://域名/v1。不接服务端就留空，演练模式可离线用。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Section("设备配对（可选，开发期可用内置本地令牌）") {
+                Section("设备配对（可选，不用导入文件）") {
                     TextField("一次性配对码", text: $pairingCode)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
                     Button("配对并保存令牌到本机 Keychain") {
                         Task {
                             do {
@@ -516,6 +533,8 @@ struct ContentView: View {
                         }
                     }
                     if !pairMessage.isEmpty { Text(pairMessage).font(.caption) }
+                    Text("配对码在电脑上执行 python run.py --print-pairing-code 获取（4 分钟内有效）。服务端保持默认 DEV_ALLOW_LOCAL_TOKEN=1 时可跳过配对；这里不需要导入任何文件（BariStore 的配对文件是签名用的，与 App 无关）。")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("本机数据") {
                     Button("清除本机同意标记、令牌与历史", role: .destructive) {
