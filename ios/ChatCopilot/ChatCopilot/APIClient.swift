@@ -6,12 +6,6 @@ import Foundation
 final class APIClient {
     static let shared = APIClient()
 
-    private let encoder: JSONEncoder = {
-        let e = JSONEncoder()
-        // 请求体字典已按服务端契约使用 snake_case 键，此处不做二次转换
-        e.dateEncodingStrategy = .iso8601
-        return e
-    }()
     private let decoder: JSONDecoder = {
         let d = JSONDecoder()
         d.keyDecodingStrategy = .convertFromSnakeCase
@@ -100,8 +94,8 @@ final class APIClient {
     // MARK: - 底层请求
 
     @discardableResult
-    private func send<T: Encodable>(
-        path: String, method: String, body: T?,
+    private func send(
+        path: String, method: String, body: Any?,
         requiresIdem: Bool, timeout: TimeInterval, authRequired: Bool,
         maxRetries: Int = 0
     ) async throws -> (Data, [String: String]) {
@@ -128,8 +122,8 @@ final class APIClient {
             }
             if let body {
                 req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-                // 字典已用 snake_case 键，避免二次转换
-                req.httpBody = try encoder.encode(JSONAny(body))
+                // 字典已用 snake_case 键，避免二次转换；[String: Any] 用 JSONSerialization 直接序列化
+                req.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
             }
 
             do {
@@ -164,40 +158,5 @@ final class APIClient {
             }
         }
         throw lastError
-    }
-}
-
-/// 递归编码 [String: Any] / [Any] 等异构 JSON 值（Swift 的 [String: Any] 本身不服从 Encodable）
-private struct JSONAny: Encodable {
-    let value: Any
-    init(_ value: Any) { self.value = value }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        if value is NSNull {
-            try container.encodeNil()
-            return
-        }
-        switch value {
-        case let v as [String: Any]:
-            var dict: [String: JSONAny] = [:]
-            for (key, sub) in v { dict[key] = JSONAny(sub) }
-            try container.encode(dict)
-        case let v as [Any]:
-            try container.encode(v.map { JSONAny($0) })
-        case let v as String:
-            try container.encode(v)
-        case let v as Bool:
-            try container.encode(v)
-        case let v as Int:
-            try container.encode(v)
-        case let v as Double:
-            try container.encode(v)
-        default:
-            throw EncodingError.invalidValue(
-                value,
-                EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "Unsupported JSON value")
-            )
-        }
     }
 }
