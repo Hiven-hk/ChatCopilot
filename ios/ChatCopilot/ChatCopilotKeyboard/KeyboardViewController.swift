@@ -236,8 +236,10 @@ final class KeyboardViewController: UIInputViewController {
             btn.layer.cornerRadius = 8
             btn.layer.borderWidth = 1
             btn.layer.borderColor = UIColor.systemBlue.withAlphaComponent(0.25).cgColor
-            btn.contentHorizontalAlignment = .leading
-            btn.contentEdgeInsets = UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
+            var cfg = UIButton.Configuration.plain()
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, right: 10)
+            cfg.titleAlignment = .leading
+            btn.configuration = cfg
             btn.titleLabel?.font = .systemFont(ofSize: heightState == .expanded ? 14 : 12, weight: .medium)
             btn.titleLabel?.numberOfLines = heightState == .expanded ? 3 : 2
             btn.titleLabel?.lineBreakMode = .byTruncatingTail
@@ -248,6 +250,10 @@ final class KeyboardViewController: UIInputViewController {
             }
             candidateStack.addArrangedSubview(btn)
         }
+    }
+
+    private func insertText(_ text: String) {
+        textDocumentProxy.insertText(text)
     }
 
     private func insertCandidate(_ text: String) {
