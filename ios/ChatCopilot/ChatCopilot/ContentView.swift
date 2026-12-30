@@ -26,6 +26,8 @@ struct ContentView: View {
     @State private var showingSettings = false
     @State private var showingHistory = false
     @State private var challenge: ChallengeEngine.Session? = nil
+    /// 演练模式每次点生成递增，用于轮转风格与候选池，避免同一句输入每次都一样
+    @State private var rehearsalTick = 0
 
     private let store = LocalStore.shared
 
@@ -341,6 +343,8 @@ struct ContentView: View {
             }
             Text("已加载 S1–S9 全阶段模板 + 迷男 M3 / 冷读术 / 温和推拉 / 稳定陪伴风格，每次至少 5 条候选。")
                 .font(.caption2).foregroundStyle(.secondary)
+            Text("演练模式下每点一次「演练生成」会自动轮换话术体系与候选池，同一句输入也能换出新候选。")
+                .font(.caption2).foregroundStyle(.secondary)
             Text("阶段由最新回复与连续上下文信号判定，不按轮次硬切；明确拒绝/冷淡时强制停止推进，手动覆盖不能绕过门控。")
                 .font(.caption2).foregroundStyle(.secondary)
         }
@@ -567,6 +571,7 @@ struct ContentView: View {
         errorMessage = nil
         degradedMode = "none"
         ragStatus = "unknown"
+        rehearsalTick = 0
     }
 
     private func appendHistory(text: String, stage: String) {
@@ -645,14 +650,24 @@ struct ContentView: View {
             return
         }
         let recent = parseRecent()
+        // 每点一次轮换：话术体系（自动时在 6 种风格间轮转）与候选池偏移，同一句输入也能换出新候选
+        let tick = rehearsalTick
+        rehearsalTick += 1
+        let rotation: [OfflineTemplateEngine.ReplyStyle] = [
+            .auto, .coldRead, .m3Attract, .m3Comfort, .pushPullSoft, .dailyCompanion
+        ]
+        let effectiveStyle: OfflineTemplateEngine.ReplyStyle = replyStyle == .auto
+            ? rotation[tick % rotation.count]
+            : replyStyle
         let result = OfflineTemplateEngine.generate(
-            target: target, recent: recent, manual: manualStage, tone: tone, count: 5, style: replyStyle)
+            target: target, recent: recent, manual: manualStage, tone: tone, count: 5,
+            style: effectiveStyle, offset: tick)
         let stage = result.stage
         stageInfo = StageInfo(stage: stage, confidence: 0.9, source: "offline_template", rationaleCodes: ["LOCAL_STAGE_LEXICON"])
         signalAnalysis = SignalAnalysis(signals: [], scenes: [], risk: "low")
         conversationId = "rehearsal_local"
         ragStatus = "empty"
-        degradedMode = "local_template"
+        degradedMode = "local_template · \(effectiveStyle.displayName)"
         candidates = zip(result.texts, result.styles).enumerated().map { i, pair in
             CandidatePayload(
                 id: "local_template_\(i)", conversationId: "rehearsal_local", text: pair.0,

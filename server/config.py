@@ -8,6 +8,29 @@ import os
 from dataclasses import dataclass, field
 
 
+def _load_dotenv() -> None:
+    """读取同目录 .env（若存在）补充未设置的环境变量；已存在的 env 优先，不覆盖。"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.isfile(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = value
+    except OSError:
+        pass
+
+
+_load_dotenv()
+
+
 @dataclass(frozen=True)
 class Settings:
     host: str = os.getenv("HOST", "127.0.0.1")

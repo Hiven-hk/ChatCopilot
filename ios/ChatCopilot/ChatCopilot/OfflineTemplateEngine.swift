@@ -225,13 +225,22 @@ enum OfflineTemplateEngine {
         manual: StageLabel?,
         tone: ToneProfile,
         count: Int = 5,
-        style: ReplyStyle = .auto
+        style: ReplyStyle = .auto,
+        offset: Int = 0
     ) -> (stage: StageLabel, texts: [String], styles: [String]) {
         let stage = classify(target: target, recent: recent, manual: manual)
         let topic = topic(from: target)
         let basePool = templates[stage] ?? templates[.UNKNOWN]!
         let styledPool = styleTemplates[style]?.map { $0.replacingOccurrences(of: "{topic}", with: topic) } ?? []
-        let pool = styledPool.isEmpty ? basePool : styledPool + basePool.filter { !styledPool.contains($0) }
+        let fullPool = styledPool.isEmpty ? basePool : styledPool + basePool.filter { !styledPool.contains($0) }
+        // 每次演练生成把候选池轮转一次，同一句输入反复点也能换出不同的 5 条
+        let pool: [String]
+        if offset > 0 && !fullPool.isEmpty {
+            let k = offset % fullPool.count
+            pool = Array(fullPool[k...] + fullPool[..<k])
+        } else {
+            pool = fullPool
+        }
         let stylePool = tone.humor >= 0.7 ? styleByTone["humor"]!
             : (tone.formality >= 0.7 ? styleByTone["formal"]! : styleByTone["default"]!)
         let targetGrams = bigrams(target)
