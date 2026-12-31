@@ -298,7 +298,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let del = keyButton("⌫", font: 18)
         del.backgroundColor = UIColor.systemGray5
-        del.onTap = { [weak self] in self?.textDocumentProxy.deleteBackward() }
+        del.onTap = { [weak self] in self?.deleteBackwardOnce() }
         attachRepeatDelete(del)
         row3.addArrangedSubview(del)
         lettersPad.addArrangedSubview(row3)
@@ -344,6 +344,18 @@ final class KeyboardViewController: UIInputViewController {
             }
             symbolsPad.addArrangedSubview(line)
         }
+        // 英文标点行：. , ? ! ; : ，自动补空格
+        let engRow = UIStackView()
+        engRow.axis = .horizontal
+        engRow.spacing = 4
+        engRow.distribution = .fillEqually
+        for p in [".", ",", "?", "!", ";", ":", "~", "-"] {
+            let btn = keyButton(p, font: 18)
+            let text = p
+            btn.onTap = { [weak self] in self?.insertEnglishPunctuation(text) }
+            engRow.addArrangedSubview(btn)
+        }
+        symbolsPad.addArrangedSubview(engRow)
     }
 
     private func buildBottomRow() {
@@ -358,7 +370,7 @@ final class KeyboardViewController: UIInputViewController {
         space.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
         space.backgroundColor = .white
         space.layer.cornerRadius = 6
-        space.onTap = { [weak self] in self?.textDocumentProxy.insertText(" ") }
+        space.onTap = { [weak self] in self?.insertSpace() }
 
         // 「换行」只插入行分隔符（U+2028），不触发微信的发送；「发送」等同回车＝发送
         let newline = ActionButton()
@@ -525,6 +537,7 @@ final class KeyboardViewController: UIInputViewController {
     private func insertNewline() {
         // 微信输入框把 "\n" 当发送；这里用 Unicode 行分隔符 U+2028，只换行不触发发送
         textDocumentProxy.insertText("\u{2028}")
+        refreshAutoShift()
     }
 
     // MARK: - 长按退格连续删除
@@ -538,10 +551,10 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func handleDeleteLongPress(_ gesture: UILongPressGestureRecognizer) {
         switch gesture.state {
         case .began:
-            textDocumentProxy.deleteBackward()
+            deleteBackwardOnce()
             deleteTimer?.invalidate()
             deleteTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
-                self?.textDocumentProxy.deleteBackward()
+                self?.deleteBackwardOnce()
             }
         case .ended, .cancelled, .failed:
             deleteTimer?.invalidate()
@@ -557,7 +570,7 @@ final class KeyboardViewController: UIInputViewController {
         showingTyping.toggle()
         if showingTyping {
             showingSymbols = false
-            shiftOn = false
+            shiftOn = atSentenceStart()
             applyShiftState()
         }
         applyModeState()
@@ -584,12 +597,52 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func insertLetter(_ ch: String) {
+        let before = textDocumentProxy.documentContextBeforeInput ?? ""
         let out = shiftOn ? ch.uppercased() : ch
-        textDocumentProxy.insertText(out)
+        // 智能加空格：英文句末标点后直接打字母，自动补一个空格
+        var prefix = ""
+        if let last = before.last, ".!?;:".contains(last) { prefix = " " }
+        textDocumentProxy.insertText(prefix + out)
         if shiftOn {
             shiftOn = false
             applyShiftState()
         }
+    }
+
+    /// 光标是否在句首（空 / 换行 / 句末标点或中文句号之后）→ 英文首字母自动大写
+    private func atSentenceStart() -> Bool {
+        let before = textDocumentProxy.documentContextBeforeInput ?? ""
+        let trimmed = before.trimmingCharacters(in: .whitespaces)
+        guard let last = trimmed.last else { return true }
+        return ".!?\n。！？".contains(last)
+    }
+
+    private func refreshAutoShift() {
+        shiftOn = atSentenceStart()
+        applyShiftState()
+    }
+
+    private func deleteBackwardOnce() {
+        textDocumentProxy.deleteBackward()
+        refreshAutoShift()
+    }
+
+    private func insertSpace() {
+        let before = textDocumentProxy.documentContextBeforeInput ?? ""
+        if let last = before.last, last == " " || last == "\n" { return }
+        textDocumentProxy.insertText(" ")
+        refreshAutoShift()
+    }
+
+    /// 英文标点：智能加空格（后面不是空格/换行就补一个空格），并触发句首大写
+    private func insertEnglishPunctuation(_ text: String) {
+        var out = text
+        if ".!?,;:".contains(text) {
+            let after = textDocumentProxy.documentContextAfterInput ?? ""
+            if !(after.hasPrefix(" ") || after.hasPrefix("\n")) { out += " " }
+        }
+        textDocumentProxy.insertText(out)
+        refreshAutoShift()
     }
 
     private func toggleShift() {
