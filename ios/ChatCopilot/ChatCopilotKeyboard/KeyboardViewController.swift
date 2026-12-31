@@ -51,6 +51,11 @@ final class KeyboardViewController: UIInputViewController {
 
     // 自带键盘状态
     private var showingTyping = false
+    // M1：Rime 拼音引擎状态
+    private var rimeReady = false
+    private var rimeInitStarted = false
+    private var rimeStatus = ""
+    private var langKeyButton: ActionButton?
     private var showingSymbols = false
     private var shiftOn = false
     private var deleteTimer: Timer?
@@ -314,6 +319,10 @@ final class KeyboardViewController: UIInputViewController {
         let langKey = keyButton("中/英", font: 13)
         langKey.backgroundColor = UIColor.systemGray5
         langKey.onTap = { [weak self] in self?.advanceToNextInputMode() }
+        let rimePress = UILongPressGestureRecognizer(target: self, action: #selector(rimeSelfTestTriggered))
+        rimePress.minimumPressDuration = 0.6
+        langKey.addGestureRecognizer(rimePress)
+        langKeyButton = langKey
         row4.addArrangedSubview(langKey)
         lettersPad.addArrangedSubview(row4)
     }
@@ -572,6 +581,7 @@ final class KeyboardViewController: UIInputViewController {
             showingSymbols = false
             shiftOn = atSentenceStart()
             applyShiftState()
+            setupRimeIfNeeded()
         }
         applyModeState()
     }
@@ -656,6 +666,50 @@ final class KeyboardViewController: UIInputViewController {
         for (btn, ch) in letterKeys {
             btn.setTitle(shiftOn ? ch.uppercased() : ch, for: .normal)
         }
+    }
+
+    // MARK: - Rime 拼音引擎（M1：初始化 + 自检；长按「中/英」触发）
+
+    private func setupRimeIfNeeded() {
+        if rimeInitStarted { return }
+        rimeInitStarted = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let shared = Bundle.main.url(forResource: "RimeShared", withExtension: nil) else {
+                DispatchQueue.main.async { self?.rimeStatus = "缺 RimeShared 资源" }
+                return
+            }
+            let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let userDir = docs.appendingPathComponent("Rime", isDirectory: true).path
+            let ok = RimeBridge.shared().start(withSharedDataDir: shared.path, userDataDir: userDir)
+            let err = RimeBridge.shared().lastError
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.rimeReady = ok
+                self.rimeStatus = ok ? "Rime 就绪" : (err ?? "Rime 初始化失败")
+            }
+        }
+    }
+
+    @objc private func rimeSelfTestTriggered() {
+        if !rimeInitStarted {
+            setupRimeIfNeeded()
+            statusText = "Rime 初始化中（首次部署需几秒），稍后再长按「中/英」"
+            render()
+            return
+        }
+        guard rimeReady else {
+            statusText = "Rime 未就绪：\(rimeStatus.isEmpty ? "部署中" : rimeStatus)"
+            render()
+            return
+        }
+        let cands = RimeBridge.shared().probePinyin("nihao")
+        if cands.isEmpty {
+            statusText = "Rime 自检失败：输入 nihao 无候选"
+        } else {
+            let preview = cands.prefix(6).joined(separator: " ")
+            statusText = "Rime 自检 nihao → \(preview)"
+        }
+        render()
     }
 
     // MARK: - 键盘内 AI 生成（读剪贴板 → 大模型/离线 → 5 条候选）

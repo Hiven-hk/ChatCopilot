@@ -21,6 +21,15 @@
 		B10000000000000000000011 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* Models.swift */; };
 		B10000000000000000000012 /* OfflineTemplateEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000F /* OfflineTemplateEngine.swift */; };
 		B1000000000000000000000A /* ChatCopilotKeyboard.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000C /* ChatCopilotKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B10000000000000000000013 /* RimeBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* RimeBridge.mm */; };
+		B10000000000000000000014 /* boost_filesystem.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* boost_filesystem.xcframework */; };
+		B10000000000000000000015 /* libglog.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* libglog.xcframework */; };
+		B10000000000000000000016 /* libleveldb.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* libleveldb.xcframework */; };
+		B10000000000000000000017 /* libmarisa.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* libmarisa.xcframework */; };
+		B10000000000000000000018 /* libopencc.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* libopencc.xcframework */; };
+		B10000000000000000000019 /* librime.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000028 /* librime.xcframework */; };
+		B1000000000000000000001A /* libyaml-cpp.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* libyaml-cpp.xcframework */; };
+		B1000000000000000000001B /* RimeShared in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000002A /* RimeShared */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -62,6 +71,18 @@
 		A1000000000000000000000A /* KeyboardViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardViewController.swift; sourceTree = "<group>"; };
 		A1000000000000000000000B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1000000000000000000000C /* ChatCopilotKeyboard.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = ChatCopilotKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000020 /* RimeBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "RimeBridge.mm"; sourceTree = "<group>"; };
+		A10000000000000000000021 /* RimeBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "RimeBridge.h"; sourceTree = "<group>"; };
+		A10000000000000000000022 /* rime_api.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "rime_api.h"; sourceTree = "<group>"; };
+		A10000000000000000000023 /* boost_filesystem.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Frameworks/boost_filesystem.xcframework"; sourceTree = "<group>"; };
+		A10000000000000000000024 /* libglog.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Frameworks/libglog.xcframework"; sourceTree = "<group>"; };
+		A10000000000000000000025 /* libleveldb.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Frameworks/libleveldb.xcframework"; sourceTree = "<group>"; };
+		A10000000000000000000026 /* libmarisa.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Frameworks/libmarisa.xcframework"; sourceTree = "<group>"; };
+		A10000000000000000000027 /* libopencc.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Frameworks/libopencc.xcframework"; sourceTree = "<group>"; };
+		A10000000000000000000028 /* librime.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Frameworks/librime.xcframework"; sourceTree = "<group>"; };
+		A10000000000000000000029 /* libyaml-cpp.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = "Frameworks/libyaml-cpp.xcframework"; sourceTree = "<group>"; };
+		A1000000000000000000002A /* RimeShared */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "RimeShared"; sourceTree = "<group>"; };
+		A1000000000000000000002B /* ChatCopilotKeyboard-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "ChatCopilotKeyboard-Bridging-Header.h"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,6 +97,13 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B10000000000000000000014 /* boost_filesystem.xcframework in Frameworks */,
+				B10000000000000000000015 /* libglog.xcframework in Frameworks */,
+				B10000000000000000000016 /* libleveldb.xcframework in Frameworks */,
+				B10000000000000000000017 /* libmarisa.xcframework in Frameworks */,
+				B10000000000000000000018 /* libopencc.xcframework in Frameworks */,
+				B10000000000000000000019 /* librime.xcframework in Frameworks */,
+				B1000000000000000000001A /* libyaml-cpp.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -87,6 +115,7 @@
 			children = (
 				C10000000000000000000002 /* ChatCopilot */,
 				C10000000000000000000005 /* ChatCopilotKeyboard */,
+				C10000000000000000000006 /* Rime */,
 				C10000000000000000000004 /* Shared */,
 				C10000000000000000000003 /* Products */,
 			);
@@ -129,9 +158,28 @@
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000000A /* KeyboardViewController.swift */,
+				A1000000000000000000002B /* ChatCopilotKeyboard-Bridging-Header.h */,
 				A1000000000000000000000B /* Info.plist */,
 			);
 			path = ChatCopilotKeyboard;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000006 /* Rime */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000020 /* RimeBridge.mm */,
+				A10000000000000000000021 /* RimeBridge.h */,
+				A10000000000000000000022 /* rime_api.h */,
+				A10000000000000000000023 /* boost_filesystem.xcframework */,
+				A10000000000000000000024 /* libglog.xcframework */,
+				A10000000000000000000025 /* libleveldb.xcframework */,
+				A10000000000000000000026 /* libmarisa.xcframework */,
+				A10000000000000000000027 /* libopencc.xcframework */,
+				A10000000000000000000028 /* librime.xcframework */,
+				A10000000000000000000029 /* libyaml-cpp.xcframework */,
+				A1000000000000000000002A /* RimeShared */,
+			);
+			path = Rime;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -231,6 +279,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1000000000000000000001B /* RimeShared in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -260,6 +309,7 @@
 				B10000000000000000000011 /* Models.swift in Sources */,
 				B10000000000000000000012 /* OfflineTemplateEngine.swift in Sources */,
 				B10000000000000000000009 /* KeyboardViewController.swift in Sources */,
+				B10000000000000000000013 /* RimeBridge.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -310,7 +360,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ChatCopilot/ChatCopilot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ChatCopilot/Info.plist;
@@ -319,7 +369,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.4;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.chatcopilot.phasea;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -333,7 +383,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ChatCopilot/ChatCopilot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ChatCopilot/Info.plist;
@@ -342,7 +392,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.4;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.chatcopilot.phasea;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -355,8 +405,21 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ChatCopilotKeyboard/ChatCopilotKeyboard.entitlements;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_CXX_LIBRARY = "libc++";
+				GCC_ENABLE_CPP_EXCEPTIONS = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Rime",
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = ChatCopilotKeyboard/ChatCopilotKeyboard-Bridging-Header.h;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-lz",
+				);
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ChatCopilotKeyboard/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -365,7 +428,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.4;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.chatcopilot.phasea.keyboard;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -378,8 +441,21 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ChatCopilotKeyboard/ChatCopilotKeyboard.entitlements;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_CXX_LIBRARY = "libc++";
+				GCC_ENABLE_CPP_EXCEPTIONS = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Rime",
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = ChatCopilotKeyboard/ChatCopilotKeyboard-Bridging-Header.h;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+					"-lz",
+				);
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ChatCopilotKeyboard/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -388,7 +464,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.4;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.chatcopilot.phasea.keyboard;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

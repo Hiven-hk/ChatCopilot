@@ -38,6 +38,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fetch Rime (librime) frameworks and pinyin schema
+        run: bash ios/ChatCopilot/Rime/fetch_rime.sh
+
       - name: Build for device (unsigned)
         working-directory: ios/ChatCopilot
         run: |
@@ -69,6 +72,12 @@ jobs:
             exit 1;
           }
           echo "Keyboard extension embedded OK"
+          test -d "$APP/PlugIns/ChatCopilotKeyboard.appex/RimeShared" || {
+            echo "RimeShared 未打进键盘扩展，请检查 RimeShared 资源拷贝与 fetch_rime.sh";
+            ls -la "$APP/PlugIns/ChatCopilotKeyboard.appex";
+            exit 1;
+          }
+          echo "RimeShared embedded OK: $(du -sh "$APP/PlugIns/ChatCopilotKeyboard.appex/RimeShared" | cut -f1)"
           rm -rf Payload ChatCopilot-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
