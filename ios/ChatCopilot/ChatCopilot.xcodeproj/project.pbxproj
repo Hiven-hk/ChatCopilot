@@ -310,7 +310,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ChatCopilot/ChatCopilot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ChatCopilot/Info.plist;
@@ -333,7 +333,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ChatCopilot/ChatCopilot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ChatCopilot/Info.plist;
@@ -356,7 +356,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ChatCopilotKeyboard/ChatCopilotKeyboard.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ChatCopilotKeyboard/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -379,7 +379,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = ChatCopilotKeyboard/ChatCopilotKeyboard.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ChatCopilotKeyboard/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;

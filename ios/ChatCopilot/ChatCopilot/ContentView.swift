@@ -597,7 +597,7 @@ struct ContentView: View {
             let result = try await APIClient.shared.generateDirect(
                 target: target, recent: recent, stage: stage, tone: tone,
                 style: replyStyle.rawValue, count: 5)
-            let received = zip(result.texts, result.styles)
+            let received: [(String, String)] = Array(zip(result.texts, result.styles))
             // 选了具体话术体系（冷读 / 迷男 M3 / 温和推拉 / 稳定陪伴）时，把更贴合该体系的候选排前面
             let pairs: [(String, String)]
             if replyStyle == .auto {
