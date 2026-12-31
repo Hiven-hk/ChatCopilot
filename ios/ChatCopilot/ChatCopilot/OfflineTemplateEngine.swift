@@ -214,7 +214,12 @@ enum OfflineTemplateEngine {
 
     /// 取对方原话里的一小段（到标点或 12 字为止），用「」回引，让回复显得在听对方说话。
     static func snippet(from target: String) -> String {
-        let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        var trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 去掉开头语气词，避免把「哈哈哈」当成原话片段
+        for lead in ["哈哈哈", "哈哈", "嘿嘿", "嗯嗯", "嗯", "哦", "啊", "唉", "呀"] where trimmed.hasPrefix(lead) {
+            trimmed = String(trimmed.dropFirst(lead.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            break
+        }
         let stops = CharacterSet(charactersIn: "，。！？!?；;.,\n~～ ")
         var piece = ""
         for ch in trimmed {
@@ -229,16 +234,16 @@ enum OfflineTemplateEngine {
         var out: [String] = []
         let negativeWords = ["累", "烦", "难过", "哭", "压力", "崩溃", "生气", "不开心", "委屈", "讨厌", "失眠", "头疼", "加班", "难受", "糟糕", "焦虑", "心疼", "撑不住"]
         let positiveWords = ["开心", "哈哈", "太好了", "喜欢", "期待", "好玩", "不错", "舒服", "满意", "棒", "爽", "笑死"]
-        let inviteWords = ["周末", "有空", "一起", "约", "见面", "吃饭", "咖啡", "电影", "哪天", "几点", "什么时候"]
+        let inviteWords = ["周末", "有空", "一起", "约", "见面", "哪天", "几点", "什么时候", "出来"]
         let greetingWords = ["你好", "嗨", "在吗", "早安", "晚安", "早上好", "晚上好", "hello"]
         let questionWords = ["?", "？", "吗", "呢", "么", "为什么", "怎么", "哪", "多少", "是不是", "要不要", "好不好", "可不可以", "能不能"]
         if negativeWords.contains(where: { target.contains($0) }) { out.append("negative") }
-        if inviteWords.contains(where: { target.contains($0) }) { out.append("invite") }
         if positiveWords.contains(where: { target.contains($0) }) { out.append("positive") }
         if questionWords.contains(where: { target.contains($0) }) { out.append("question") }
+        if inviteWords.contains(where: { target.contains($0) }) { out.append("invite") }
         if greetingWords.contains(where: { target.lowercased().contains($0) }) { out.append("greeting") }
         let core = target.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        if core.count <= 3 { out.append("lowEnergy") }
+        if core.count <= 2 { out.append("lowEnergy") }
         if out.isEmpty { out.append("sharing") }
         return out
     }
