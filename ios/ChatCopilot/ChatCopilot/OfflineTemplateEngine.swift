@@ -210,6 +210,87 @@ enum OfflineTemplateEngine {
         return "这个话题"
     }
 
+    // MARK: - 意图/情绪识别与原话片段（离线增强：让模板接得住对方的话，而不是固定套句）
+
+    /// 取对方原话里的一小段（到标点或 12 字为止），用「」回引，让回复显得在听对方说话。
+    static func snippet(from target: String) -> String {
+        let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stops = CharacterSet(charactersIn: "，。！？!?；;.,\n~～ ")
+        var piece = ""
+        for ch in trimmed {
+            if ch.unicodeScalars.contains(where: { stops.contains($0) }) { break }
+            piece.append(ch)
+            if piece.count >= 12 { break }
+        }
+        return piece.isEmpty ? "这句话" : piece
+    }
+
+    static func detectIntents(_ target: String) -> [String] {
+        var out: [String] = []
+        let negativeWords = ["累", "烦", "难过", "哭", "压力", "崩溃", "生气", "不开心", "委屈", "讨厌", "失眠", "头疼", "加班", "难受", "糟糕", "焦虑", "心疼", "撑不住"]
+        let positiveWords = ["开心", "哈哈", "太好了", "喜欢", "期待", "好玩", "不错", "舒服", "满意", "棒", "爽", "笑死"]
+        let inviteWords = ["周末", "有空", "一起", "约", "见面", "吃饭", "咖啡", "电影", "哪天", "几点", "什么时候"]
+        let greetingWords = ["你好", "嗨", "在吗", "早安", "晚安", "早上好", "晚上好", "hello"]
+        let questionWords = ["?", "？", "吗", "呢", "么", "为什么", "怎么", "哪", "多少", "是不是", "要不要", "好不好", "可不可以", "能不能"]
+        if negativeWords.contains(where: { target.contains($0) }) { out.append("negative") }
+        if inviteWords.contains(where: { target.contains($0) }) { out.append("invite") }
+        if positiveWords.contains(where: { target.contains($0) }) { out.append("positive") }
+        if questionWords.contains(where: { target.contains($0) }) { out.append("question") }
+        if greetingWords.contains(where: { target.lowercased().contains($0) }) { out.append("greeting") }
+        let core = target.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        if core.count <= 3 { out.append("lowEnergy") }
+        if out.isEmpty { out.append("sharing") }
+        return out
+    }
+
+    private static let intentTemplates: [String: [String]] = [
+        "negative": [
+            "「{quote}」听着就挺消耗人的，先别硬扛，愿意的话多跟我说两句，我在这听着。",
+            "换我遇到「{quote}」这种也会有点撑不住，先缓一缓，吃点东西、歇一会儿好不好？",
+            "辛苦你了，{quote}这事真的不怪你；想吐槽就尽管吐，不想说我就先陪你待着。",
+            "感觉你现在状态不太好，{quote}先放一放也没关系，等缓过来再聊，我都在。",
+            "「{quote}」这情况确实难受，你先喘口气，需要我陪你聊聊还是安静陪你待会儿？",
+        ],
+        "positive": [
+            "看你说「{quote}」我也跟着心情变好了，快展开讲讲后来怎么样了～",
+            "哈哈「{quote}」这段听着就有意思，是最近最开心的一件事吗？",
+            "能感觉到你现在挺开心的，{quote}这种小事最值得记住了，还有吗还有吗～",
+            "「{quote}」听着不错诶，我也想知道细节，你从头说说看？",
+            "真好，{quote}这种状态很难得，记得把这份好心情留久一点～",
+        ],
+        "invite": [
+            "「{quote}」这个我这边可以配合，你更想定哪天？按你方便的来。",
+            "关于「{quote}」我挺乐意的，你定时间和地点就好，我尽量配合。",
+            "可以呀，{quote}这事我也想，具体怎么安排你说了算～",
+            "「{quote}」听起来不错，如果你时间上方便，我就按你的节奏准备。",
+            "没问题，{quote}你提前跟我说一声就行，别太赶，时间够用。",
+        ],
+        "question": [
+            "你问「{quote}」啊，我想了下，我的答案是先按你的节奏来；你呢，你怎么想的？",
+            "「{quote}」这个问题挺好，我认真想了下：可以，不过我也想先听听你的看法。",
+            "关于「{quote}」我是这么看的，说给你听听，你看对不对？",
+            "被你这么一问「{quote}」我居然还得想一会儿，那你心里是不是已经有答案了？",
+            "「{quote}」的话，我觉得可以先试试看，不行再一起想别的办法，你觉得呢？",
+        ],
+        "greeting": [
+            "在的～刚看到「{quote}」，你今天过得怎么样？",
+            "嗨，「{quote}」收到啦，最近忙不忙？",
+            "你好呀，{quote}～这个时间正好有空，聊两句？",
+        ],
+        "lowEnergy": [
+            "「{quote}」我就当你默认啦～要是有想法随时丢给我，不急。",
+            "感觉你回得有点省字，是不是累了？{quote}先不急着聊，早点休息。",
+            "收到「{quote}」～你忙你的，想聊的时候我都在。",
+        ],
+        "sharing": [
+            "你说「{quote}」，我这边还挺有画面感的，后来呢？",
+            "「{quote}」这听着像是你最近的日常，我挺想多听一点的。",
+            "原来「{quote}」啊，那你当时是怎么想的？我有点好奇。",
+            "听你讲到「{quote}」我下意识就跟着代入了，这种感觉还挺真实的。",
+            "「{quote}」这个细节挺打动我的，要不要多说两句？",
+        ],
+    ]
+
     private static func bigrams(_ text: String) -> Set<String> {
         let clean = text.lowercased().filter { $0.isLetter || $0.isNumber }
         let chars = Array(clean)
@@ -230,17 +311,18 @@ enum OfflineTemplateEngine {
     ) -> (stage: StageLabel, texts: [String], styles: [String]) {
         let stage = classify(target: target, recent: recent, manual: manual)
         let topic = topic(from: target)
+        let quote = snippet(from: target)
+        let intents = detectIntents(target)
+        let intentLines = intents.flatMap { intentTemplates[$0] ?? [] }.map {
+            $0.replacingOccurrences(of: "{quote}", with: quote)
+                .replacingOccurrences(of: "{topic}", with: topic)
+        }
         let basePool = templates[stage] ?? templates[.UNKNOWN]!
         let styledPool = styleTemplates[style]?.map { $0.replacingOccurrences(of: "{topic}", with: topic) } ?? []
-        let fullPool = styledPool.isEmpty ? basePool : styledPool + basePool.filter { !styledPool.contains($0) }
-        // 每次演练生成把候选池轮转一次，同一句输入反复点也能换出不同的 5 条
-        let pool: [String]
-        if offset > 0 && !fullPool.isEmpty {
-            let k = offset % fullPool.count
-            pool = Array(fullPool[k...] + fullPool[..<k])
-        } else {
-            pool = fullPool
-        }
+        let stagePool = styledPool.isEmpty ? basePool : styledPool + basePool.filter { !styledPool.contains($0) }
+        // 先放「按对方意图和原话片段拼装」的候选，再补阶段/风格模板
+        let fullPool = intentLines + stagePool
+        let pool = fullPool
         let stylePool = tone.humor >= 0.7 ? styleByTone["humor"]!
             : (tone.formality >= 0.7 ? styleByTone["formal"]! : styleByTone["default"]!)
         let targetGrams = bigrams(target)
@@ -260,8 +342,13 @@ enum OfflineTemplateEngine {
             let score = 0.5 + min(0.5, overlap) - Double(i) * 0.01
             ranked.append((text, stylePool[i % stylePool.count], score))
         }
-        ranked.sort { $0.score > $1.score }
-        let unique = Array(ranked.prefix(count))
+        // 先按相关度排好，再按本次点击次数滑动窗口取 5 条：同一句输入连点也能换出新候选
+        var ordered = ranked.sorted { $0.score > $1.score }
+        if offset > 0 && !ordered.isEmpty {
+            let k = offset % ordered.count
+            ordered = Array(ordered[k...] + ordered[..<k])
+        }
+        let unique = Array(ordered.prefix(count))
         return (stage, unique.map { $0.text }, unique.map { $0.style })
     }
 }

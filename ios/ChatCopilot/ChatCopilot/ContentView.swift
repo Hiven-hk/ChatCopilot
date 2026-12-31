@@ -220,7 +220,9 @@ struct ContentView: View {
             }
             Text("已加载 S1–S9 全阶段模板 + 迷男 M3 / 冷读术 / 温和推拉 / 稳定陪伴风格，每次至少 5 条候选。")
                 .font(.caption2).foregroundStyle(.secondary)
-            Text("演练模式下每点一次「演练生成」会自动轮换话术体系与候选池，同一句输入也能换出新候选。")
+            Text("选了具体话术体系（冷读术 / M3 吸引 / M3 舒适 / 温和推拉 / 稳定陪伴）时：大模型会按该体系生成并优先把贴合体系的候选排前面；离线演练也会先识别对方意图/情绪、回引对方原话片段再拼装候选。")
+                .font(.caption2).foregroundStyle(.secondary)
+            Text("演练模式每点一次「演练生成」会自动轮换话术体系与候选池，同一句输入也能换出新候选。")
                 .font(.caption2).foregroundStyle(.secondary)
             Text("阶段由最新回复与连续上下文信号判定，不按轮次硬切；明确拒绝/冷淡时强制停止推进，手动覆盖不能绕过门控。")
                 .font(.caption2).foregroundStyle(.secondary)
@@ -602,8 +604,20 @@ struct ContentView: View {
             let result = try await APIClient.shared.generateDirect(
                 target: target, recent: recent, stage: stage, tone: tone,
                 style: replyStyle.rawValue, count: 5)
-            let pairs = zip(result.texts, result.styles)
+            let filtered = zip(result.texts, result.styles)
                 .filter { OfflineTemplateEngine.blockedReason(for: $0.0) == nil }
+            // 选了具体话术体系（冷读 / 迷男 M3 / 温和推拉 / 稳定陪伴）时，把更贴合该体系的候选排前面
+            let pairs: [(String, String)]
+            if replyStyle == .auto {
+                pairs = filtered
+            } else {
+                let markers = APIClient.styleMarkers(for: replyStyle.rawValue)
+                pairs = filtered.enumerated().sorted { a, b in
+                    let sa = markers.filter { a.element.0.contains($0) }.count
+                    let sb = markers.filter { b.element.0.contains($0) }.count
+                    return sa == sb ? a.offset < b.offset : sa > sb
+                }.map { $0.element }
+            }
             guard !pairs.isEmpty else {
                 errorMessage = "模型返回的内容都被安全规则过滤了，请换一句输入或再点一次生成。"
                 return
