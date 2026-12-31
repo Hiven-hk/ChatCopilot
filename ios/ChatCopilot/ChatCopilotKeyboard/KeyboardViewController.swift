@@ -471,7 +471,7 @@ final class KeyboardViewController: UIInputViewController {
             hint.font = .systemFont(ofSize: 12)
             hint.textColor = .secondaryLabel
             hint.numberOfLines = 0
-            hint.text = "用法：长按对方消息 → 复制 → 点「AI 生成」，这里直接出 5 条候选 → 点一条替换；也可以把消息粘贴到输入框自动出候选。点「键盘」用自带字母/数字键盘自己改字；「换一批」换风格；「撤销」还原原消息。「换行」只换行，「发送」＝回车发送。"
+            hint.text = "用法：① 把对方消息粘贴到输入框后点「AI 生成」或直接出候选（不弹粘贴提示）；② 或长按对方消息复制后点「AI 生成」读剪贴板（首次会问是否允许粘贴；可在 设置→聊天回复助手→从其他App粘贴 设为「允许」免提示）。点「键盘」用自带键盘改字；「换一批」换风格；「撤销」还原原消息；「换行」只换行，「发送」＝回车发送。"
             candidateStack.addArrangedSubview(hint)
             return
         }
@@ -660,21 +660,25 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - 键盘内 AI 生成（读剪贴板 → 大模型/离线 → 5 条候选）
 
-    /// 类似微信输入法「问 AI」：先在聊天里复制对方消息，点这里直接出 5 条候选，不用切 App。
+    /// 类似微信输入法「问 AI」：优先读输入框里已粘贴的对方消息（不触发系统「允许粘贴」弹窗）；
+    /// 输入框为空时才读剪贴板（复制后直接点，会弹一次系统确认）。
     private func aiTapped() {
         guard !isGeneratingAI else { return }
-        guard hasFullAccess else {
-            statusText = "需先打开 允许完全访问（设置→通用→键盘→聊天回复助手）才能读剪贴板生成"
+        let hostField = currentFieldText()
+        let ctx: String
+        if !hostField.isEmpty && hostField != lastInsertedText {
+            ctx = String(hostField.prefix(300))
+        } else if hasFullAccess,
+                  let clip = UIPasteboard.general.string?
+                    .trimmingCharacters(in: .whitespacesAndNewlines), !clip.isEmpty {
+            ctx = String(clip.prefix(300))
+        } else {
+            statusText = hasFullAccess
+                ? "先把对方消息粘贴到输入框，或复制后点「AI 生成」"
+                : "把对方消息粘贴到输入框后点「AI 生成」；开「允许完全访问」才可读剪贴板"
             render()
             return
         }
-        guard let clip = UIPasteboard.general.string?
-            .trimmingCharacters(in: .whitespacesAndNewlines), !clip.isEmpty else {
-            statusText = "剪贴板是空的：先在聊天里长按对方消息 → 复制"
-            render()
-            return
-        }
-        let ctx = String(clip.prefix(300))
         aiContext = ctx
         originalContext = ctx
         lastInsertedText = ""
