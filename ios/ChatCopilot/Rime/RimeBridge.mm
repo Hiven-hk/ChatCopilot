@@ -41,10 +41,18 @@
     NSFileManager *fm = NSFileManager.defaultManager;
     [fm createDirectoryAtPath:user withIntermediateDirectories:YES attributes:nil error:nil];
 
-    // 首次运行写入默认方案：万象拼音 mini（只在没有 default.custom.yaml 时写）
+    // 方案 id：万象方案包里是 wanxiang.schema.yaml（id=wanxiang），兼容旧包名 wanxiang-mini
+    NSString *schemaId = @"wanxiang";
+    if (![fm fileExistsAtPath:[shared stringByAppendingPathComponent:@"wanxiang.schema.yaml"]]) {
+        if ([fm fileExistsAtPath:[shared stringByAppendingPathComponent:@"wanxiang-mini.schema.yaml"]]) {
+            schemaId = @"wanxiang-mini";
+        }
+    }
+
+    // 首次运行写入默认方案（只在没有 default.custom.yaml 时写）
     NSString *custom = [user stringByAppendingPathComponent:@"default.custom.yaml"];
     if (![fm fileExistsAtPath:custom]) {
-        NSString *yaml = @"patch:\n  schema_list:\n    - schema: wanxiang-mini\n";
+        NSString *yaml = [NSString stringWithFormat:@"patch:%C  schema_list:%C    - schema: %@%C", (unichar)10, (unichar)10, schemaId, (unichar)10];
         [yaml writeToFile:custom atomically:YES encoding:NSUTF8StringEncoding error:nil];
     }
 
@@ -76,7 +84,7 @@
         self.lastError = @"create_session 失败（部署未完成或方案缺失）";
         return NO;
     }
-    _api->select_schema(_session, "wanxiang-mini");
+    _api->select_schema(_session, schemaId.UTF8String);
     self.isReady = YES;
     return YES;
 }
