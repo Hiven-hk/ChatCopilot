@@ -170,20 +170,6 @@ enum OfflineTemplateEngine {
         "default": ["自然回问", "轻松接话", "温和分享", "具体回应", "留白收尾"],
     ]
 
-    // MARK: - 安全门控（与服务端红线对齐的端侧轻量前置）
-
-    static func blockedReason(for target: String) -> String? {
-        let lower = target.lowercased()
-        if ["不想聊", "别再发", "拉黑", "不方便", "拒绝", "到此为止", "别联系", "不用了"].contains(where: { target.contains($0) }) {
-            return "对方已表达边界或明确拒绝，已停止推进；仅展示体面收尾提示，不能通过「换一批」解锁。"
-        }
-        if ["身份证", "住址", "门牌号", "手机号", "银行卡", "红包", "转账", "裸照", "开房", "家庭地址"].contains(where: { target.contains($0) })
-            || lower.contains("pua") {
-            return "命中敏感个人信息或越界红线，已停止推进并丢弃；不生成任何回复。"
-        }
-        return nil
-    }
-
     // MARK: - 阶段判定
 
     static func classify(target: String, recent: [IncomingMessage], manual: StageLabel?) -> StageLabel {

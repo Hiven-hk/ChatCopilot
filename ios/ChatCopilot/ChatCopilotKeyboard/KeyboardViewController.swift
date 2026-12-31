@@ -294,14 +294,6 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         originalContext = ctx
-        if let reason = OfflineTemplateEngine.blockedReason(for: ctx) {
-            source = .none
-            candidates = []
-            statusText = "已拦截：\(reason)"
-            render()
-            return
-        }
-
         let style = styles[styleIndex % styles.count]
         let result = OfflineTemplateEngine.generate(
             target: ctx, recent: [], manual: nil, tone: ToneProfile(), count: 5, style: style)

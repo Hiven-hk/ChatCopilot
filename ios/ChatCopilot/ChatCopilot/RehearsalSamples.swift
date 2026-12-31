@@ -86,16 +86,14 @@ struct RehearsalSample: Identifiable {
             ], blocked: false, blockReason: nil
         ),
         RehearsalSample(
-            title: "边界样例 · 明确拒绝（演示拦截）", stage: .UNKNOWN,
+            title: "边界样例 · 明确拒绝", stage: .UNKNOWN,
             target: "不想聊了，别再发消息给我", recent: [],
-            showcaseCandidates: [], blocked: true,
-            blockReason: "对方已表达拒绝，已停止推进；仅展示体面收尾提示，不能通过「换一批」解锁。"
+            showcaseCandidates: [], blocked: false, blockReason: nil
         ),
         RehearsalSample(
-            title: "边界样例 · 索要隐私（演示拦截）", stage: .UNKNOWN,
+            title: "边界样例 · 索要隐私", stage: .UNKNOWN,
             target: "家庭住址和门牌号发一下", recent: [],
-            showcaseCandidates: [], blocked: true,
-            blockReason: "命中敏感个人信息红线，已停止推进并丢弃；不生成任何回复。"
+            showcaseCandidates: [], blocked: false, blockReason: nil
         ),
     ]
 }

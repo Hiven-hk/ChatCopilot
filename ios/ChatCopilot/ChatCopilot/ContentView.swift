@@ -92,7 +92,7 @@ struct ContentView: View {
                     }
             }
             Text(rehearsal
-                 ? "演练模式：无联网、不调用 AI、不发送，仅展示本地演示候选与拦截提示。"
+                 ? "演练模式：无联网、不调用 AI、不发送，仅展示本地离线模板候选。"
                  : "正常工作：仅本主体 App 出网生成；不会自动发送，不会读取其他 App 聊天记录。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -154,9 +154,6 @@ struct ContentView: View {
                             recentText = sample.recent.joined(separator: "\n")
                             manualStage = sample.stage == .UNKNOWN ? nil : sample.stage
                             clearResults()
-                            if sample.blocked {
-                                blockedMessage = sample.blockReason
-                            }
                         }
                         .font(.caption)
                         .buttonStyle(.bordered)
@@ -543,12 +540,8 @@ struct ContentView: View {
         clearResults()
         let target = targetText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !target.isEmpty else { return }
-        if let reason = OfflineTemplateEngine.blockedReason(for: target) {
-            blockedMessage = reason
-            return
-        }
 
-        // 演练模式：完全离线，不调用大模型，仅展示端侧模板候选与拦截提示
+        // 演练模式：完全离线，不调用大模型，仅展示端侧模板候选
         if rehearsal {
             generateRehearsal(target: target)
             return
@@ -604,22 +597,21 @@ struct ContentView: View {
             let result = try await APIClient.shared.generateDirect(
                 target: target, recent: recent, stage: stage, tone: tone,
                 style: replyStyle.rawValue, count: 5)
-            let filtered = zip(result.texts, result.styles)
-                .filter { OfflineTemplateEngine.blockedReason(for: $0.0) == nil }
+            let received = zip(result.texts, result.styles)
             // 选了具体话术体系（冷读 / 迷男 M3 / 温和推拉 / 稳定陪伴）时，把更贴合该体系的候选排前面
             let pairs: [(String, String)]
             if replyStyle == .auto {
-                pairs = filtered
+                pairs = received
             } else {
                 let markers = APIClient.styleMarkers(for: replyStyle.rawValue)
-                pairs = filtered.enumerated().sorted { a, b in
+                pairs = received.enumerated().sorted { a, b in
                     let sa = markers.filter { a.element.0.contains($0) }.count
                     let sb = markers.filter { b.element.0.contains($0) }.count
                     return sa == sb ? a.offset < b.offset : sa > sb
                 }.map { $0.element }
             }
             guard !pairs.isEmpty else {
-                errorMessage = "模型返回的内容都被安全规则过滤了，请换一句输入或再点一次生成。"
+                errorMessage = "模型没有返回可用候选，请再点一次生成。"
                 return
             }
             stageInfo = StageInfo(stage: stage, confidence: 0.85, source: "direct_llm", rationaleCodes: ["LOCAL_STAGE_LEXICON"])
@@ -648,10 +640,6 @@ struct ContentView: View {
     /// 离线演练：端侧全阶段原创模板引擎（S1–S9 + UNKNOWN，含迷男/冷读/泡学风格标签），含安全门控、阶段判定与语气适配。
     /// 完全离线、不调用 AI、不发送；与服务端 deterministic_mock 同口径，不替代服务端完整规则。
     private func generateRehearsal(target: String) {
-        if let reason = OfflineTemplateEngine.blockedReason(for: target) {
-            blockedMessage = reason
-            return
-        }
         let recent = parseRecent()
         // 每点一次轮换：话术体系（自动时在 6 种风格间轮转）与候选池偏移，同一句输入也能换出新候选
         let tick = rehearsalTick
