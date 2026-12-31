@@ -49,10 +49,14 @@ final class KeyboardViewController: UIInputViewController {
     private var lastInsertedText = ""
     private var statusText = "把对方消息粘贴到输入框，自动出候选"
     private var showingNumbers = false
+    /// 键盘内「AI 生成」最近一次用的对方消息原文
+    private var aiContext = ""
+    private var isGeneratingAI = false
 
     // MARK: - 视图
 
     private let statusLabel = UILabel()
+    private let aiButton = ActionButton()
     private let reloadButton = ActionButton()
     private let undoButton = ActionButton()
     private let heightButton = ActionButton()
@@ -112,6 +116,17 @@ final class KeyboardViewController: UIInputViewController {
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(statusLabel)
 
+        aiButton.setTitle("AI 生成", for: .normal)
+        aiButton.setTitleColor(.white, for: .normal)
+        aiButton.titleLabel?.font = .systemFont(ofSize: 12, weight: .semibold)
+        aiButton.backgroundColor = .systemBlue
+        aiButton.layer.cornerRadius = 6
+        aiButton.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
+        aiButton.onTap = { [weak self] in self?.aiTapped() }
+        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(aiLongPressed))
+        longPress.minimumPressDuration = 0.6
+        aiButton.addGestureRecognizer(longPress)
+
         configureChip(reloadButton, title: "换一批")
         reloadButton.onTap = { [weak self] in self?.reloadTapped() }
 
@@ -126,7 +141,7 @@ final class KeyboardViewController: UIInputViewController {
         nextKeyboardButton.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
         nextKeyboardButton.isHidden = !needsInputModeSwitchKey
 
-        let controls = UIStackView(arrangedSubviews: [reloadButton, undoButton, heightButton, nextKeyboardButton])
+        let controls = UIStackView(arrangedSubviews: [aiButton, reloadButton, undoButton, heightButton, nextKeyboardButton])
         controls.axis = .horizontal
         controls.spacing = 6
         controls.alignment = .center
@@ -321,6 +336,12 @@ final class KeyboardViewController: UIInputViewController {
     /// 依次尝试：共享容器（仅完全访问时可达）→ 输入框里已粘贴的对方消息 → 端侧离线引擎生成。
     private func reloadFromInput(resetStyle: Bool) {
         if resetStyle { styleIndex = 0 }
+        // 键盘内 AI 生成后再次出现时保留当前候选（输入框是我们刚插入的候选）
+        if !isGeneratingAI, !aiContext.isEmpty, !lastInsertedText.isEmpty,
+           currentFieldText() == lastInsertedText, !candidates.isEmpty {
+            render()
+            return
+        }
 
         if let payload = AppGroupOutbox.readFresh(), !payload.candidates.isEmpty {
             source = .sharedOutbox
@@ -367,6 +388,8 @@ final class KeyboardViewController: UIInputViewController {
     private func render() {
         statusLabel.text = statusText
         undoButton.isEnabled = !lastInsertedText.isEmpty || !originalContext.isEmpty
+        aiButton.isEnabled = !isGeneratingAI
+        aiButton.alpha = isGeneratingAI ? 0.6 : 1.0
         candidateStack.arrangedSubviews.forEach {
             candidateStack.removeArrangedSubview($0)
             $0.removeFromSuperview()
@@ -446,7 +469,104 @@ final class KeyboardViewController: UIInputViewController {
 
     private func reloadTapped() {
         styleIndex += 1
-        reloadFromInput(resetStyle: false)
+        let style = styles[styleIndex % styles.count]
+        let hostField = currentFieldText()
+        if !hostField.isEmpty && hostField != lastInsertedText {
+            aiContext = hostField
+            originalContext = hostField
+        }
+        if !aiContext.isEmpty {
+            runAI(ctx: aiContext, style: style)
+        } else {
+            reloadFromInput(resetStyle: false)
+        }
+    }
+
+    // MARK: - 键盘内 AI 生成（读剪贴板 → 大模型/离线 → 5 条候选）
+
+    /// 类似微信输入法「问 AI」：先在聊天里复制对方消息，点这里直接出 5 条候选，不用切 App。
+    private func aiTapped() {
+        guard !isGeneratingAI else { return }
+        guard hasFullAccess else {
+            statusText = "需先打开 允许完全访问（设置→通用→键盘→聊天回复助手）才能读剪贴板生成"
+            render()
+            return
+        }
+        guard let clip = UIPasteboard.general.string?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !clip.isEmpty else {
+            statusText = "剪贴板是空的：先在聊天里长按对方消息 → 复制"
+            render()
+            return
+        }
+        let ctx = String(clip.prefix(300))
+        aiContext = ctx
+        originalContext = ctx
+        lastInsertedText = ""
+        source = .inputField
+        runAI(ctx: ctx, style: styles[styleIndex % styles.count])
+    }
+
+    /// 长按「AI 生成」：从剪贴板导入 App 设置里复制的配置（base_url/model/api_key）。
+    @objc private func aiLongPressed() {
+        guard hasFullAccess else {
+            statusText = "导入配置需要先打开「允许完全访问」"
+            render()
+            return
+        }
+        if KeyboardAIConfig.importFromClipboard() {
+            let model = KeyboardAIConfig.load()?.model ?? "?"
+            statusText = "已导入大模型配置：\(model) · 再点「AI 生成」即可"
+        } else {
+            statusText = "导入失败：先在 App 设置点「复制大模型配置给键盘」，再来长按「AI 生成」"
+        }
+        render()
+    }
+
+    private func runAI(ctx: String, style: OfflineTemplateEngine.ReplyStyle) {
+        guard let cfg = KeyboardAIConfig.load() else {
+            generateOffline(ctx: ctx, style: style)
+            statusText = "候选 \(candidates.count) 条 · 离线模板 · \(style.displayName)（长按「AI」导入配置）"
+            render()
+            return
+        }
+        guard hasFullAccess else {
+            generateOffline(ctx: ctx, style: style)
+            statusText = "未开启完全访问，已用离线模板 · \(style.displayName)"
+            render()
+            return
+        }
+        isGeneratingAI = true
+        statusText = "正在用大模型生成（\(cfg.model) · \(style.displayName)）…"
+        render()
+        Task { [weak self] in
+            do {
+                let res = try await KeyboardLLMClient.generate(
+                    context: ctx, styleName: style.displayName, config: cfg, count: 5)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isGeneratingAI = false
+                    self.candidates = zip(res.texts, res.tags).map { ($0, $1) }
+                    self.source = .inputField
+                    self.statusText = "候选 \(self.candidates.count) 条 · 大模型 · \(res.model)"
+                    self.render()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isGeneratingAI = false
+                    self.generateOffline(ctx: ctx, style: style)
+                    self.statusText = "大模型失败（\(error.localizedDescription)），已用离线模板"
+                    self.render()
+                }
+            }
+        }
+    }
+
+    private func generateOffline(ctx: String, style: OfflineTemplateEngine.ReplyStyle) {
+        let result = OfflineTemplateEngine.generate(
+            target: ctx, recent: [], manual: nil, tone: ToneProfile(), count: 5, style: style)
+        candidates = zip(result.texts, result.styles).map { ($0, $1) }
+        source = .inputField
     }
 
     private func toggleNumbers() {
@@ -525,4 +645,155 @@ private final class CandidateButton: UIButton {
     }
 
     @objc private func fire() { onTap?() }
+}
+
+
+// MARK: - 键盘内大模型配置与调用（独立于主体 App，存在键盘自己的 UserDefaults）
+
+struct KeyboardAIConfig {
+    let baseURL: String
+    let model: String
+    let apiKey: String
+
+    private static let defaults = UserDefaults.standard
+    private static let kBase = "kb_llm_base"
+    private static let kModel = "kb_llm_model"
+    private static let kKey = "kb_llm_key"
+
+    static func load() -> KeyboardAIConfig? {
+        guard let base = defaults.string(forKey: kBase),
+              let model = defaults.string(forKey: kModel),
+              let key = defaults.string(forKey: kKey),
+              !base.isEmpty, !model.isEmpty, !key.isEmpty else { return nil }
+        return KeyboardAIConfig(baseURL: base, model: model, apiKey: key)
+    }
+
+    static func save(base: String, model: String, key: String) {
+        defaults.set(base, forKey: kBase)
+        defaults.set(model, forKey: kModel)
+        defaults.set(key, forKey: kKey)
+    }
+
+    static func clear() {
+        defaults.removeObject(forKey: kBase)
+        defaults.removeObject(forKey: kModel)
+        defaults.removeObject(forKey: kKey)
+    }
+
+    /// 读取剪贴板里 App 生成的 JSON：{"base_url": "...", "model": "...", "api_key": "..."}
+    static func importFromClipboard() -> Bool {
+        guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let data = text.data(using: .utf8),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let base = obj["base_url"] as? String,
+              let model = obj["model"] as? String,
+              let key = obj["api_key"] as? String else { return false }
+        let b = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        let m = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard b.hasPrefix("https://"), !m.isEmpty, !k.isEmpty else { return false }
+        save(base: b, model: m, key: k)
+        return true
+    }
+}
+
+enum KeyboardLLMError: LocalizedError {
+    case badConfig
+    case http(Int, String)
+    case badResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .badConfig: return "配置无效"
+        case .http(let code, let detail):
+            switch code {
+            case 401: return "API Key 无效（401）"
+            case 404: return "模型不存在或未开通（404）"
+            case 429: return "额度/频率超限（429）"
+            default: return "HTTP \(code) \(detail)"
+            }
+        case .badResponse: return "返回格式异常"
+        }
+    }
+}
+
+enum KeyboardLLMClient {
+    struct Reply {
+        let texts: [String]
+        let tags: [String]
+        let model: String
+    }
+
+    static func generate(context: String, styleName: String, config: KeyboardAIConfig, count: Int) async throws -> Reply {
+        guard let url = URL(string: config.baseURL), config.baseURL.hasPrefix("https://") else {
+            throw KeyboardLLMError.badConfig
+        }
+        let system = """
+        你是一个中文聊天回复助手：根据对方最新发来的消息或对话片段，给出自然、真诚、尊重对方的回复候选。
+        要求：
+        1. 遵守你自身的安全规范；回复自然、真诚、尊重对方，贴合真实微信聊天语气。
+        2. 每条 15–60 字，口语化；可少量用 emoji 或「～」；不要编号、不要解释、不要额外引号。
+        3. 只输出一个 JSON 数组，不要其他文字，格式：[{"text":"回复内容","style_tag":"4字以内风格标签"}]，恰好 \(count) 条，角度有差异，紧扣对方具体内容，不要通用套话。
+        4. 体现所选话术体系：冷读术＝观察式猜测不贴负面标签；M3 吸引＝好奇钩子轻松有存在感；M3 舒适＝共鸣拉近；温和推拉＝轻微调侃加肯定；稳定陪伴＝照顾式回应；自动＝按内容自然回应。
+        """
+        let user = """
+        对方消息或对话片段：
+        \(context)
+
+        话术体系：\(styleName)
+        请输出 \(count) 条候选的 JSON 数组。
+        """
+        let payload: [String: Any] = [
+            "model": config.model,
+            "messages": [
+                ["role": "system", "content": system],
+                ["role": "user", "content": user]
+            ],
+            "temperature": 0.85,
+            "max_tokens": 1000,
+            "stream": false
+        ]
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 25
+        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+        req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: req)
+        } catch {
+            throw KeyboardLLMError.http(0, "网络错误")
+        }
+        guard let http = response as? HTTPURLResponse else { throw KeyboardLLMError.badResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            let detail = String((String(data: data, encoding: .utf8) ?? "").prefix(120))
+            throw KeyboardLLMError.http(http.statusCode, detail)
+        }
+        guard let rootObj = try? JSONSerialization.jsonObject(with: data),
+              let root = rootObj as? [String: Any],
+              let choices = root["choices"] as? [[String: Any]],
+              let message = choices.first?["message"] as? [String: Any],
+              let content = message["content"] as? String,
+              let start = content.firstIndex(of: "["),
+              let end = content.lastIndex(of: "]"),
+              start <= end,
+              let arrayObj = try? JSONSerialization.jsonObject(with: Data(content[start...end].utf8)),
+              let array = arrayObj as? [[String: Any]] else { throw KeyboardLLMError.badResponse }
+
+        var texts: [String] = []
+        var tags: [String] = []
+        for item in array {
+            let text = (item["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let tag = (item["style_tag"] as? String ?? "大模型").trimmingCharacters(in: .whitespacesAndNewlines)
+            texts.append(text)
+            tags.append(tag.isEmpty ? "大模型" : String(tag.prefix(8)))
+            if texts.count >= count { break }
+        }
+        guard !texts.isEmpty else { throw KeyboardLLMError.badResponse }
+        return Reply(texts: texts, tags: tags, model: config.model)
+    }
 }

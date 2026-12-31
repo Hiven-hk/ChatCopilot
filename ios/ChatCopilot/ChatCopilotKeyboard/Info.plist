@@ -21,9 +21,9 @@
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.9</string>
+	<string>0.4.0</string>
 	<key>CFBundleVersion</key>
-	<string>15</string>
+	<string>16</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>
@@ -32,9 +32,9 @@
 		<string>$(PRODUCT_MODULE_NAME).KeyboardViewController</string>
 		<key>NSExtensionAttributes</key>
 		<dict>
-			<!-- 合规主路径：无需完全访问、零外网；只读主体 App 写入的 App Group outbox -->
+			<!-- 键盘内 AI 生成需要联网与读剪贴板，因此开启完全访问；用户需在 设置→通用→键盘 里打开「允许完全访问」 -->
 			<key>RequestsOpenAccess</key>
-			<false/>
+			<true/>
 			<key>PrimaryLanguage</key>
 			<string>zh-Hans</string>
 			<key>IsASCIICapable</key>

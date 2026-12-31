@@ -34,6 +34,7 @@ struct ContentView: View {
     @State private var directAPIKey = ""
     @State private var directPresetIndex = 0
     @State private var directTestMessage = ""
+    @State private var kbConfigMessage = ""
     @State private var directReady = LocalStore.shared.hasDirectLLM
 
     private let store = LocalStore.shared
@@ -421,7 +422,25 @@ struct ContentView: View {
                     if !directTestMessage.isEmpty {
                         Text(directTestMessage).font(.caption)
                     }
-                    Text("模型名填「模型 ID」（如 doubao-seed-2-2-turbo-261215、deepseek-chat、glm-4-flash），豆包也可填接入点 ID（ep-…），不要填 API Key 的「名称」。API Key 只存本机钥匙串并直接 HTTPS 发给厂商。先点「测试大模型直连」确认通了；回首页后必须关掉「演练模式」、打开「允许本次对话文本上云生成」，按钮变成「生成候选（大模型直连）」才会调用大模型。")
+                    Button("复制大模型配置给键盘（含 Key）") {
+                        let payload: [String: String] = [
+                            "base_url": store.directLLMBaseURL,
+                            "model": store.directLLMModel,
+                            "api_key": store.directLLMAPIKey
+                        ]
+                        if store.hasDirectLLM,
+                           let data = try? JSONSerialization.data(withJSONObject: payload),
+                           let str = String(data: data, encoding: .utf8) {
+                            UIPasteboard.general.string = str
+                            kbConfigMessage = "已复制配置到剪贴板：切到聊天键盘，长按「AI 生成」即可导入，之后点「AI 生成」直接在键盘里出 5 条大模型候选"
+                        } else {
+                            kbConfigMessage = "请先填好上面的 接口地址 / 模型 ID / API Key 三项，再点这里"
+                        }
+                    }
+                    if !kbConfigMessage.isEmpty {
+                        Text(kbConfigMessage).font(.caption)
+                    }
+                    Text("模型名填「模型 ID」（如 doubao-seed-2-2-turbo-261215、deepseek-chat、glm-4-flash），豆包也可填接入点 ID（ep-…），不要填 API Key 的「名称」。API Key 只存本机钥匙串并直接 HTTPS 发给厂商。先点「测试大模型直连」确认通了；回首页后必须关掉「演练模式」、打开「允许本次对话文本上云生成」，按钮变成「生成候选（大模型直连）」才会调用大模型。想直接在聊天键盘里生成：点下面「复制大模型配置给键盘」，到键盘里长按「AI 生成」导入，之后复制对方消息 → 点「AI 生成」即可（需在系统设置里给键盘开「允许完全访问」）。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("自建服务端地址（可选，两种方式二选一）") {

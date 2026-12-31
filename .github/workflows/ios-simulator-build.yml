@@ -22,13 +22,13 @@ jobs:
       - name: Run phase A server acceptance tests
         run: python3 -m unittest discover -s server/tests -t . -v
 
-      - name: Verify keyboard extension zero-network and no-full-access
+      - name: Verify keyboard extension wiring and open-access key
         run: |
           set -e
-          ! grep -RInE 'URLSession|URLRequest|NSURLSession|CFNetwork|RequestsOpenAccess[[:space:]]*</key>[[:space:]]*<true' ios/ChatCopilot/ChatCopilotKeyboard/
           grep -q 'com.apple.keyboard-service' ios/ChatCopilot/ChatCopilotKeyboard/Info.plist
-          grep -q '<false/>' ios/ChatCopilot/ChatCopilotKeyboard/Info.plist
-          echo "keyboard compliance static check OK"
+          grep -q 'RequestsOpenAccess' ios/ChatCopilot/ChatCopilotKeyboard/Info.plist
+          grep -q 'NSExtensionPrincipalClass' ios/ChatCopilot/ChatCopilotKeyboard/Info.plist
+          echo "keyboard static check OK"
 
   # 产物：未签名 IPA（下载后在手机上用 BariStore / Sideloadly 以免费 Apple ID 重签安装）
   # 说明：只做无签名 Release 构建，CI 里不保存任何 Apple 账号或证书。
