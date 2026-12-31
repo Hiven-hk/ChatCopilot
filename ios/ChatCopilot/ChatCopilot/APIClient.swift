@@ -246,6 +246,67 @@ final class APIClient {
         return DirectLLMResult(texts: texts, styles: styles, model: model)
     }
 
+    enum DirectTestError: LocalizedError {
+        case missingConfig
+        var errorDescription: String? {
+            switch self {
+            case .missingConfig:
+                return "直连配置不完整：需要填接口地址、模型 ID 和 API Key 三项（API Key 要填密钥本身，不是名称）。"
+            }
+        }
+    }
+
+    /// 直连自检：发一个极小请求，验证 地址 / API Key / 模型 ID 是否可用，返回可读结果。
+    func testDirectConnection() async throws -> String {
+        let endpoint = LocalStore.shared.directLLMBaseURL
+        let key = LocalStore.shared.directLLMAPIKey
+        let model = LocalStore.shared.directLLMModel
+        guard let url = URL(string: endpoint), !key.isEmpty, !model.isEmpty else {
+            throw DirectTestError.missingConfig
+        }
+        let payload: [String: Any] = [
+            "model": model,
+            "messages": [["role": "user", "content": "只回复两个字：正常"]],
+            "max_tokens": 8,
+            "temperature": 0,
+            "stream": false
+        ]
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 20
+        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let started = Date()
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: req)
+        } catch {
+            throw APIError.network(error.localizedDescription)
+        }
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        let ms = Int(Date().timeIntervalSince(started) * 1000)
+        guard (200..<300).contains(http.statusCode) else {
+            let detail = String((String(data: data, encoding: .utf8) ?? "").prefix(220))
+            if http.statusCode == 401 {
+                throw APIError.server(http.statusCode, "API Key 无效或没有权限（401），请确认填的是密钥 Secret 而不是名称。\(detail)")
+            }
+            throw APIError.server(http.statusCode, detail)
+        }
+        var reply = ""
+        if let rootObj = try? JSONSerialization.jsonObject(with: data),
+           let root = rootObj as? [String: Any],
+           let choices = root["choices"] as? [[String: Any]],
+           let message = choices.first?["message"] as? [String: Any],
+           let content = message["content"] as? String {
+            reply = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let tail = reply.isEmpty ? "" : "，返回「\(reply.prefix(20))」"
+        return "直连成功：\(model) 已响应（\(ms) ms）\(tail)"
+    }
+
     // MARK: - 底层请求
 
     @discardableResult

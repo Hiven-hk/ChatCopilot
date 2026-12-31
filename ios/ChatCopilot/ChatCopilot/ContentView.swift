@@ -33,6 +33,8 @@ struct ContentView: View {
     @State private var directModel = ""
     @State private var directAPIKey = ""
     @State private var directPresetIndex = 0
+    @State private var directTestMessage = ""
+    @State private var directReady = LocalStore.shared.hasDirectLLM
 
     private let store = LocalStore.shared
 
@@ -258,7 +260,7 @@ struct ContentView: View {
                 if isLoading {
                     ProgressView().frame(maxWidth: .infinity)
                 } else {
-                    Label(rehearsal ? "演练生成（离线）" : "生成候选", systemImage: "sparkles")
+                    Label(rehearsal ? "演练生成（离线）" : (directReady ? "生成候选（大模型直连）" : "生成候选"), systemImage: "sparkles")
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -393,15 +395,33 @@ struct ContentView: View {
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         .onChange(of: directBaseURL) { _, v in store.directLLMBaseURL = v }
-                    TextField("模型名，如 deepseek-chat", text: $directModel)
+                    TextField("模型 ID，如 doubao-seed-2-2-turbo-261215", text: $directModel)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .onChange(of: directModel) { _, v in store.directLLMModel = v }
-                    SecureField("API Key（只存本机 Keychain）", text: $directAPIKey)
+                        .onChange(of: directModel) { _, v in store.directLLMModel = v; directTestMessage = "" }
+                    SecureField("API Key 密钥（不是名称）", text: $directAPIKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .onChange(of: directAPIKey) { _, v in store.directLLMAPIKey = v }
-                    Text("API Key 只存在本机钥匙串，直接 HTTPS 发给所选厂商，不经过任何第三方服务器；费用按厂商计费。填好后关掉演练模式、打开「允许本次对话文本上云生成」，点「生成候选」即走大模型。选豆包时模型名要填你的接入点 ID（ep-…）。")
+                        .onChange(of: directAPIKey) { _, v in store.directLLMAPIKey = v; directTestMessage = "" }
+                    Button("测试大模型直连") {
+                        directTestMessage = "测试中…"
+                        Task {
+                            do {
+                                directTestMessage = try await APIClient.shared.testDirectConnection()
+                                if rehearsal {
+                                    rehearsal = false
+                                    store.rehearsalMode = false
+                                    directTestMessage += "（已自动关闭首页的演练模式）"
+                                }
+                            } catch {
+                                directTestMessage = "直连失败：\(error.localizedDescription)"
+                            }
+                        }
+                    }
+                    if !directTestMessage.isEmpty {
+                        Text(directTestMessage).font(.caption)
+                    }
+                    Text("模型名填「模型 ID」（如 doubao-seed-2-2-turbo-261215、deepseek-chat、glm-4-flash），豆包也可填接入点 ID（ep-…），不要填 API Key 的「名称」。API Key 只存本机钥匙串并直接 HTTPS 发给厂商。先点「测试大模型直连」确认通了；回首页后必须关掉「演练模式」、打开「允许本次对话文本上云生成」，按钮变成「生成候选（大模型直连）」才会调用大模型。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("自建服务端地址（可选，两种方式二选一）") {
@@ -475,6 +495,7 @@ struct ContentView: View {
                     directPresetIndex = llmPresets.count - 1
                 }
             }
+            .onDisappear { directReady = store.hasDirectLLM }
         }
     }
 
