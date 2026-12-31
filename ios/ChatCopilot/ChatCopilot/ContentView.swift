@@ -391,19 +391,51 @@ struct ContentView: View {
                             store.directLLMModel = preset.model
                         }
                     }
-                    TextField("接口地址（…/chat/completions）", text: $directBaseURL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .onChange(of: directBaseURL) { _, v in store.directLLMBaseURL = v }
-                    TextField("模型 ID，如 doubao-seed-2-2-turbo-261215", text: $directModel)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .onChange(of: directModel) { _, v in store.directLLMModel = v; directTestMessage = "" }
-                    SecureField("API Key 密钥（不是名称）", text: $directAPIKey)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .onChange(of: directAPIKey) { _, v in store.directLLMAPIKey = v; directTestMessage = "" }
+                    HStack(spacing: 8) {
+                        TextField("接口地址（…/chat/completions）", text: $directBaseURL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .onChange(of: directBaseURL) { _, v in store.directLLMBaseURL = v }
+                        Button("粘贴") {
+                            if let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                                directBaseURL = text
+                                store.directLLMBaseURL = text
+                            }
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                    }
+                    HStack(spacing: 8) {
+                        TextField("模型 ID，如 doubao-seed-2-2-turbo-261215", text: $directModel)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onChange(of: directModel) { _, v in store.directLLMModel = v; directTestMessage = "" }
+                        Button("粘贴") {
+                            if let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                                directModel = text
+                                store.directLLMModel = text
+                                directTestMessage = ""
+                            }
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                    }
+                    HStack(spacing: 8) {
+                        SecureField("API Key 密钥（不是名称）", text: $directAPIKey)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onChange(of: directAPIKey) { _, v in store.directLLMAPIKey = v; directTestMessage = "" }
+                        Button("粘贴") {
+                            if let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                                directAPIKey = text
+                                store.directLLMAPIKey = text
+                                directTestMessage = ""
+                            }
+                        }
+                        .font(.caption)
+                        .buttonStyle(.bordered)
+                    }
                     Button("测试大模型直连") {
                         directTestMessage = "测试中…"
                         Task {
@@ -755,6 +787,12 @@ private struct TapOutsideDismissKeyboard: UIViewRepresentable {
                 view = current.superview
             }
             return true
+        }
+
+        // 允许与输入框的双击/长按选择手势同时识别，避免影响全选、选词
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            true
         }
 
         func attach(to window: UIWindow?) {

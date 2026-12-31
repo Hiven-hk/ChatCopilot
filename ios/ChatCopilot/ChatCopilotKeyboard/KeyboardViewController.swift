@@ -53,6 +53,7 @@ final class KeyboardViewController: UIInputViewController {
     private var showingTyping = false
     private var showingSymbols = false
     private var shiftOn = false
+    private var deleteTimer: Timer?
 
     // MARK: - 视图
 
@@ -161,6 +162,8 @@ final class KeyboardViewController: UIInputViewController {
         scrollView.showsVerticalScrollIndicator = true
         scrollView.alwaysBounceVertical = true
         scrollView.delaysContentTouches = false
+        scrollView.isScrollEnabled = true
+        scrollView.contentInsetAdjustmentBehavior = .never
         view.addSubview(scrollView)
 
         candidateStack.axis = .vertical
@@ -296,6 +299,7 @@ final class KeyboardViewController: UIInputViewController {
         let del = keyButton("⌫", font: 18)
         del.backgroundColor = UIColor.systemGray5
         del.onTap = { [weak self] in self?.textDocumentProxy.deleteBackward() }
+        attachRepeatDelete(del)
         row3.addArrangedSubview(del)
         lettersPad.addArrangedSubview(row3)
 
@@ -306,6 +310,11 @@ final class KeyboardViewController: UIInputViewController {
             key.onTap = { [weak self] in self?.textDocumentProxy.insertText(pStr) }
             row4.addArrangedSubview(key)
         }
+        // 中/英：切到下一个输入法（通常是系统中文键盘）；第三方键盘无法内置拼音词库
+        let langKey = keyButton("中/英", font: 13)
+        langKey.backgroundColor = UIColor.systemGray5
+        langKey.onTap = { [weak self] in self?.advanceToNextInputMode() }
+        row4.addArrangedSubview(langKey)
         lettersPad.addArrangedSubview(row4)
     }
 
@@ -373,6 +382,7 @@ final class KeyboardViewController: UIInputViewController {
         del.backgroundColor = .white
         del.layer.cornerRadius = 6
         del.onTap = { [weak self] in self?.textDocumentProxy.deleteBackward() }
+        attachRepeatDelete(del)
 
         [panelToggleButton, space, newline, send, del].forEach { bottomRow.addArrangedSubview($0) }
         panelToggleButton.widthAnchor.constraint(equalToConstant: 50).isActive = true
@@ -517,6 +527,30 @@ final class KeyboardViewController: UIInputViewController {
         textDocumentProxy.insertText("\u{2028}")
     }
 
+    // MARK: - 长按退格连续删除
+
+    private func attachRepeatDelete(_ button: UIButton) {
+        let lp = UILongPressGestureRecognizer(target: self, action: #selector(handleDeleteLongPress(_:)))
+        lp.minimumPressDuration = 0.35
+        button.addGestureRecognizer(lp)
+    }
+
+    @objc private func handleDeleteLongPress(_ gesture: UILongPressGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            textDocumentProxy.deleteBackward()
+            deleteTimer?.invalidate()
+            deleteTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
+                self?.textDocumentProxy.deleteBackward()
+            }
+        case .ended, .cancelled, .failed:
+            deleteTimer?.invalidate()
+            deleteTimer = nil
+        default:
+            break
+        }
+    }
+
     // MARK: - 自带键盘：字母 / 数字符号
 
     private func modeTapped() {
@@ -612,6 +646,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func runAI(ctx: String, style: OfflineTemplateEngine.ReplyStyle) {
+        let stage = OfflineTemplateEngine.classify(target: ctx, recent: [], manual: nil)
         guard let cfg = KeyboardAIConfig.load() else {
             generateOffline(ctx: ctx, style: style)
             statusText = "候选 \(candidates.count) 条 · 离线模板 · \(style.displayName)（长按「AI」导入配置）"
@@ -630,7 +665,10 @@ final class KeyboardViewController: UIInputViewController {
         Task { [weak self] in
             do {
                 let res = try await KeyboardLLMClient.generate(
-                    context: ctx, styleName: style.displayName, config: cfg, count: 5)
+                    context: ctx, styleName: style.displayName,
+                    stageName: stage.displayName,
+                    stageGuide: KeyboardLLMClient.stageGuidance[stage] ?? "",
+                    config: cfg, count: 5)
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.isGeneratingAI = false
@@ -687,7 +725,13 @@ final class KeyboardViewController: UIInputViewController {
         scrollBottom?.constant = -inset
         lettersBottom?.constant = -inset
         symbolsBottom?.constant = -inset
-        UIView.animate(withDuration: 0.18) { self.view.layoutIfNeeded() }
+        view.setNeedsLayout()
+        UIView.animate(withDuration: 0.18) {
+            self.view.layoutIfNeeded()
+            self.scrollView.layoutIfNeeded()
+        } completion: { _ in
+            self.scrollView.flashScrollIndicators()
+        }
         render()
     }
 }
@@ -733,6 +777,8 @@ private final class CandidateButton: UIButton {
         isAccessibilityElement = true
         accessibilityLabel = text
         accessibilityTraits = .button
+        setContentCompressionResistancePriority(.required, for: .vertical)
+        textLabel.setContentCompressionResistancePriority(.required, for: .vertical)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
@@ -820,7 +866,21 @@ enum KeyboardLLMClient {
         let model: String
     }
 
-    static func generate(context: String, styleName: String, config: KeyboardAIConfig, count: Int) async throws -> Reply {
+    static let stageGuidance: [StageLabel: String] = [
+        .S1: "自然破冰、轻松开场，不刻意、不油腻",
+        .S2: "舒适的信息交换，接住对方的话并分享一点自己，配一个轻轻的回问",
+        .S3: "温和的联系感与轻微暧昧升温，尊重节奏、不施压",
+        .S4: "在对方已有积极信号时，轻松具体地提一个低压力邀约，允许被拒绝",
+        .S5: "确认关系与专属感：真诚表达认真，不施压、给对方节奏",
+        .S6: "稳定相处与日常磨合：照顾作息、分担小事、温和沟通",
+        .S7: "长期经营与未来规划：聊以后与共同安排，尊重各自节奏",
+        .S8: "矛盾修复与沟通：先接住情绪、道歉与澄清、约定慢慢说开",
+        .S9: "深度陪伴与亲密信任：安静陪伴、接住疲惫与心事、珍惜信任",
+        .UNKNOWN: "先顺着对方的话自然回应，保持轻松和好奇，不急着推进关系"
+    ]
+
+    static func generate(context: String, styleName: String, stageName: String, stageGuide: String,
+                         config: KeyboardAIConfig, count: Int) async throws -> Reply {
         guard let url = URL(string: config.baseURL), config.baseURL.hasPrefix("https://") else {
             throw KeyboardLLMError.badConfig
         }
@@ -831,11 +891,13 @@ enum KeyboardLLMClient {
         2. 每条 15–60 字，口语化；可少量用 emoji 或「～」；不要编号、不要解释、不要额外引号。
         3. 只输出一个 JSON 数组，不要其他文字，格式：[{"text":"回复内容","style_tag":"4字以内风格标签"}]，恰好 \(count) 条，角度有差异，紧扣对方具体内容，不要通用套话。
         4. 体现所选话术体系：冷读术＝观察式猜测不贴负面标签；M3 吸引＝好奇钩子轻松有存在感；M3 舒适＝共鸣拉近；温和推拉＝轻微调侃加肯定；稳定陪伴＝照顾式回应；自动＝按内容自然回应。
+        5. 结合整段对话上下文理解对方的意图与情绪（不只是最后一句），再按当前阶段组织回复；对方明确拒绝或冷淡时不推进。
         """
         let user = """
         对方消息或对话片段：
         \(context)
 
+        当前阶段：\(stageName) —— \(stageGuide)
         话术体系：\(styleName)
         请输出 \(count) 条候选的 JSON 数组。
         """
