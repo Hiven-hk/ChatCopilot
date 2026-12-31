@@ -26,11 +26,23 @@ struct ContentView: View {
     @State private var copiedId: String?
     @State private var showingSettings = false
     @State private var showingHistory = false
-    @State private var challenge: ChallengeEngine.Session? = nil
     /// 演练模式每次点生成递增，用于轮转风格与候选池，避免同一句输入每次都一样
     @State private var rehearsalTick = 0
+    // 大模型直连（手机直接调用厂商接口，不经过自建服务端）
+    @State private var directBaseURL = ""
+    @State private var directModel = ""
+    @State private var directAPIKey = ""
+    @State private var directPresetIndex = 0
 
     private let store = LocalStore.shared
+
+    private let llmPresets: [(name: String, baseURL: String, model: String)] = [
+        ("DeepSeek", "https://api.deepseek.com/chat/completions", "deepseek-chat"),
+        ("通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", "qwen-plus"),
+        ("智谱 GLM", "https://open.bigmodel.cn/api/paas/v4/chat/completions", "glm-4-flash"),
+        ("豆包（火山方舟）", "https://ark.cn-beijing.volces.com/api/v3/chat/completions", ""),
+        ("自定义", "", "")
+    ]
 
     var body: some View {
         NavigationStack {
@@ -39,7 +51,6 @@ struct ContentView: View {
                     headerCard
                     consentCard
                     rehearsalSamplesCard
-                    if rehearsal { challengeCard }
                     contextCard
                     toneCard
                     actionRow
@@ -104,7 +115,7 @@ struct ContentView: View {
             ))
             .font(.footnote)
             Text(consent.contextUpload
-                 ? "已授权：仅本次主动粘贴的内容会经 HTTPS 发送至你配置的服务端；服务端日志只存 ID 与摘要。"
+                 ? "已授权：仅本次主动粘贴的内容会经 HTTPS 发送至你配置的服务端或大模型厂商，不发送其他内容。"
                  : "默认关闭：不发送任何文本，服务端将拒绝上云请求（40302），可切「演练模式」离线体验。")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -155,141 +166,6 @@ struct ContentView: View {
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    // MARK: - 识别挑战（演练模式内的离线小游戏）
-
-    private var challengeCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text("识别挑战").font(.subheadline.weight(.semibold))
-                Text(challengeBadge).font(.caption2)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Color.gray.opacity(0.15), in: Capsule())
-                Spacer()
-                if let s = challenge {
-                    Text("得分 \(s.score)" + (s.combo > 1 ? " · 连击 \(s.combo)" : ""))
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-            if let s = challenge {
-                if s.isShowingResult {
-                    challengeResultView(s)
-                } else if s.index < s.questions.count {
-                    challengeQuestionView(s, s.questions[s.index])
-                }
-            } else {
-                Text("10 题一局：认出套路、越界和健康回应。答对连击加分，答错会解释为什么。")
-                    .font(.caption).foregroundStyle(.secondary)
-                Button {
-                    challenge = ChallengeEngine.newSession()
-                } label: {
-                    Label("开始挑战（10 题）", systemImage: "target").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        }
-        .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    private var challengeBadge: String {
-        guard let s = challenge else { return "未开始" }
-        if s.isShowingResult { return "已完成" }
-        return "第 \(s.index + 1)/\(s.questions.count) 题"
-    }
-
-    private func challengeQuestionView(_ s: ChallengeEngine.Session, _ q: ChallengeEngine.Question) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(q.prompt).font(.footnote.weight(.semibold))
-            Text(q.ask + " · " + q.tag).font(.caption2).foregroundStyle(.secondary)
-            ForEach(Array(q.options.enumerated()), id: \.offset) { i, opt in
-                Button {
-                    answerChallenge(i)
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(opt).font(.caption).multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(challengeOptionFill(s, q, i), in: RoundedRectangle(cornerRadius: 9))
-                }
-                .buttonStyle(.plain)
-                .disabled(s.selected != nil)
-            }
-            if let sel = s.selected {
-                let ok = sel == q.answer
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(ok ? "答对了 +\(s.lastGain)" : "答错了，正确答案是第 \(q.answer + 1) 项")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(ok ? Color.green : Color.orange)
-                    Text(q.explain).font(.caption2)
-                }
-                .padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background((ok ? Color.green : Color.orange).opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
-                Button {
-                    advanceChallenge()
-                } label: {
-                    Text(s.finished ? "查看结果" : "下一题").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        }
-    }
-
-    private func challengeOptionFill(_ s: ChallengeEngine.Session, _ q: ChallengeEngine.Question, _ i: Int) -> Color {
-        guard let sel = s.selected else { return Color.gray.opacity(0.10) }
-        if i == q.answer { return Color.green.opacity(0.18) }
-        if i == sel { return Color.red.opacity(0.15) }
-        return Color.gray.opacity(0.05)
-    }
-
-    private func challengeResultView(_ s: ChallengeEngine.Session) -> some View {
-        let g = ChallengeEngine.grade(correct: s.correctCount, total: s.questions.count)
-        return VStack(alignment: .leading, spacing: 8) {
-            VStack(spacing: 2) {
-                Text(g.letter).font(.system(size: 34, weight: .heavy)).foregroundStyle(.blue)
-                Text(g.label).font(.footnote.weight(.semibold))
-                Text("得分 \(s.score) · 答对 \(s.correctCount)/\(s.questions.count) · 最高连击 \(s.bestCombo)")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            if !s.wrong.isEmpty {
-                Text("错题回顾（\(s.wrong.count) 题）").font(.caption.weight(.semibold))
-                ForEach(s.wrong) { w in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(w.prompt).font(.caption2.weight(.semibold))
-                        if let q = s.questions.first(where: { $0.id == w.id }) {
-                            Text("正确：\(q.options[w.answer])").font(.caption2).foregroundStyle(.green)
-                        }
-                        Text(w.explain).font(.caption2).foregroundStyle(.secondary)
-                    }
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.gray.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                }
-            }
-            Button {
-                challenge = ChallengeEngine.newSession()
-            } label: {
-                Label("再来一局", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-        }
-    }
-
-    private func answerChallenge(_ option: Int) {
-        guard var s = challenge else { return }
-        s.answer(option)
-        challenge = s
-    }
-
-    private func advanceChallenge() {
-        guard var s = challenge else { return }
-        s.advance()
-        challenge = s
     }
 
     // MARK: - 上下文输入
@@ -496,7 +372,40 @@ struct ContentView: View {
     private var settingsView: some View {
         NavigationStack {
             Form {
-                Section("服务端地址（接大模型时填）") {
+                Section("大模型直连（不用电脑，手机直接调用）") {
+                    Picker("厂商预设", selection: $directPresetIndex) {
+                        ForEach(0..<llmPresets.count, id: \.self) { i in
+                            Text(llmPresets[i].name).tag(i)
+                        }
+                    }
+                    .onChange(of: directPresetIndex) { _, i in
+                        let preset = llmPresets[i]
+                        if !preset.baseURL.isEmpty {
+                            directBaseURL = preset.baseURL
+                            store.directLLMBaseURL = preset.baseURL
+                        }
+                        if !preset.model.isEmpty {
+                            directModel = preset.model
+                            store.directLLMModel = preset.model
+                        }
+                    }
+                    TextField("接口地址（…/chat/completions）", text: $directBaseURL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .onChange(of: directBaseURL) { _, v in store.directLLMBaseURL = v }
+                    TextField("模型名，如 deepseek-chat", text: $directModel)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onChange(of: directModel) { _, v in store.directLLMModel = v }
+                    SecureField("API Key（只存本机 Keychain）", text: $directAPIKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onChange(of: directAPIKey) { _, v in store.directLLMAPIKey = v }
+                    Text("API Key 只存在本机钥匙串，直接 HTTPS 发给所选厂商，不经过任何第三方服务器；费用按厂商计费。填好后关掉演练模式、打开「允许本次对话文本上云生成」，点「生成候选」即走大模型。选豆包时模型名要填你的接入点 ID（ep-…）。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Section("自建服务端地址（可选，两种方式二选一）") {
                     TextField("http://192.168.1.20:8787/v1 或 https://你的域名/v1", text: $baseURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -515,7 +424,7 @@ struct ContentView: View {
                         }
                     }
                     if !connectionMessage.isEmpty { Text(connectionMessage).font(.caption) }
-                    Text("填你部署的 output/phase-a/server 地址：手机和电脑同一 Wi‑Fi 用 http://电脑IP:8787/v1；公网用 https://域名/v1。不接服务端就留空，演练模式可离线用。")
+                    Text("填你部署的 output/phase-a/server 地址：手机和电脑同一 Wi‑Fi 用 http://电脑IP:8787/v1；公网用 https://域名/v1。不部署服务端就留空：配了上面的「大模型直连」优先走直连，再没有就用演练模式离线。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("设备配对（可选，不用导入文件）") {
@@ -554,6 +463,18 @@ struct ContentView: View {
             }
             .navigationTitle("设置").toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Button("完成") { showingSettings = false } }
+            }
+            .onAppear {
+                directBaseURL = store.directLLMBaseURL
+                directModel = store.directLLMModel
+                directAPIKey = store.directLLMAPIKey
+                if directBaseURL.isEmpty {
+                    directPresetIndex = 0
+                } else if let idx = llmPresets.firstIndex(where: { $0.baseURL == directBaseURL && !$0.baseURL.isEmpty }) {
+                    directPresetIndex = idx
+                } else {
+                    directPresetIndex = llmPresets.count - 1
+                }
             }
         }
     }
@@ -620,18 +541,27 @@ struct ContentView: View {
         clearResults()
         let target = targetText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !target.isEmpty else { return }
+        if let reason = OfflineTemplateEngine.blockedReason(for: target) {
+            blockedMessage = reason
+            return
+        }
 
-        // 演练模式：完全离线，不调用服务端，仅展示原创演示候选与拦截提示
+        // 演练模式：完全离线，不调用大模型，仅展示端侧模板候选与拦截提示
         if rehearsal {
             generateRehearsal(target: target)
             return
         }
         guard consent.contextUpload else {
-            errorMessage = "未授权上下文上云（服务端将返回 40302）。请开启上方授权，或使用「演练模式」离线体验；本次未发送任何内容。"
+            errorMessage = "未授权上下文上云。请打开上方「允许本次对话文本上云生成」，或使用「演练模式」离线体验；本次未发送任何内容。"
+            return
+        }
+        // 配了大模型直连就优先走直连（不需要电脑和自建服务端）
+        if store.hasDirectLLM {
+            await generateDirect(target: target)
             return
         }
         guard !baseURL.isEmpty else {
-            errorMessage = APIError.notConfigured.localizedDescription
+            errorMessage = "还没配置生成方式：到「设置 → 大模型直连」填 API Key，或部署服务端后填服务端地址；也可以打开演练模式离线体验。"
             return
         }
 
@@ -656,6 +586,46 @@ struct ContentView: View {
             default:
                 errorMessage = err.localizedDescription
             }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// 手机直连大模型：端侧判阶段 → 调用厂商 OpenAI 兼容接口 → 过滤风险输出 → 渲染候选。
+    /// 不经过自建服务端；密钥只在本机 Keychain，直接 HTTPS 发给厂商。
+    private func generateDirect(target: String) async {
+        isLoading = true
+        defer { isLoading = false }
+        let recent = parseRecent()
+        let stage = OfflineTemplateEngine.classify(target: target, recent: recent, manual: manualStage)
+        do {
+            let result = try await APIClient.shared.generateDirect(
+                target: target, recent: recent, stage: stage, tone: tone,
+                style: replyStyle.rawValue, count: 5)
+            let pairs = zip(result.texts, result.styles)
+                .filter { OfflineTemplateEngine.blockedReason(for: $0.0) == nil }
+            guard !pairs.isEmpty else {
+                errorMessage = "模型返回的内容都被安全规则过滤了，请换一句输入或再点一次生成。"
+                return
+            }
+            stageInfo = StageInfo(stage: stage, confidence: 0.85, source: "direct_llm", rationaleCodes: ["LOCAL_STAGE_LEXICON"])
+            signalAnalysis = SignalAnalysis(signals: [], scenes: [], risk: "low")
+            conversationId = "direct_local"
+            ragStatus = "none"
+            degradedMode = "direct_llm · \(result.model)"
+            candidates = pairs.enumerated().map { i, pair in
+                CandidatePayload(
+                    id: "direct_\(i)", conversationId: "direct_local", text: pair.0,
+                    styleTag: pair.1, stage: stage, origin: .aiCloud, confidence: nil,
+                    score: nil, retrievedCorpusIds: [],
+                    safetyVerdict: SafetyVerdict(verdict: "allow", checkedLayers: ["client_filter"],
+                                                reasonCodes: [], safeAlternative: nil, ruleVersion: "direct_v1"),
+                    createdAt: ISO8601DateFormatter().string(from: Date()), expiresAt: nil)
+            }
+            syncOutbox()
+        } catch let err as APIError {
+            if case .blocked(_, let msg, let alt) = err { blockedMessage = alt ?? msg }
+            else { errorMessage = err.localizedDescription }
         } catch {
             errorMessage = error.localizedDescription
         }

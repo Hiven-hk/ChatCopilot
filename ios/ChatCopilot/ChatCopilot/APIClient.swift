@@ -93,6 +93,140 @@ final class APIClient {
         return try decoder.decode(HistoryResponse.self, from: data)
     }
 
+    // MARK: - 大模型直连（手机直接调用厂商 OpenAI 兼容接口，不经过自建服务端）
+
+    struct DirectLLMResult {
+        let texts: [String]
+        let styles: [String]
+        let model: String
+    }
+
+    private static let stageGuidance: [StageLabel: String] = [
+        .S1: "自然破冰、轻松自我介绍或顺着话题开个头，不刻意、不油腻",
+        .S2: "舒适的信息交换，接住对方的话并分享一点自己，配一个轻轻的回问",
+        .S3: "温和的联系感与轻微暧昧升温，尊重节奏、不施压",
+        .S4: "在对方已有明确积极信号时，轻松具体地提一个低压力邀约，允许被拒绝",
+        .S5: "确认关系与专属感：真诚表达认真与想在一起，不施压、给对方节奏",
+        .S6: "稳定相处与日常磨合：照顾作息、分担小事、温和沟通忙碌与陪伴",
+        .S7: "长期经营与未来规划：聊以后、计划与共同安排，尊重各自节奏",
+        .S8: "矛盾修复与沟通：先接住情绪、道歉与澄清、约定慢慢说开",
+        .S9: "深度陪伴与亲密信任：安静陪伴、接住疲惫与心事、珍惜信任",
+        .UNKNOWN: "先顺着对方的话自然回应，保持轻松和好奇，不急着推进关系"
+    ]
+
+    private static let styleGuidance: [String: String] = [
+        "auto": "自然贴合当前阶段，不要刻意套模板",
+        "cold_read": "冷读术：用温和的观察式表达让对方觉得被理解，但不下负面结论、不贴标签",
+        "m3_attract": "M3 吸引：轻松、有存在感，抛出有趣的话题钩子，不评价对方外貌身材",
+        "m3_comfort": "M3 舒适：拉近距离、表达共鸣，让对方觉得和你聊天很放松",
+        "push_pull_soft": "温和推拉：轻微调侃加肯定，绝不贬低、不冷暴力、不让人不安",
+        "daily_companion": "稳定陪伴：温暖日常、不催促、给对方节奏和空间"
+    ]
+
+    /// 手机直连：按对方最新消息 + 上下文调用大模型，返回 5 条候选与风格标签。
+    func generateDirect(
+        target: String,
+        recent: [IncomingMessage],
+        stage: StageLabel,
+        tone: ToneProfile,
+        style: String,
+        count: Int = 5
+    ) async throws -> DirectLLMResult {
+        let endpoint = LocalStore.shared.directLLMBaseURL
+        let key = LocalStore.shared.directLLMAPIKey
+        let model = LocalStore.shared.directLLMModel
+        guard let url = URL(string: endpoint), !key.isEmpty, !model.isEmpty else {
+            throw APIError.notConfigured
+        }
+
+        let systemPrompt = """
+        你是一个中文聊天回复助手：根据对方的最新消息和最近聊天上下文，给出自然、真诚、尊重对方的回复候选。
+        硬性规则：
+        1. 不生成露骨色情内容；不生成施压纠缠、贬低打压、情感操控话术；对方明确拒绝、冷淡或不耐烦时，只生成尊重边界、留有余地的回应。
+        2. 每条 15–60 字，口语化，像真人发微信；可少量使用一个 emoji 或「～」；不要编号、不要解释、不要额外引号。
+        3. 只输出一个 JSON 数组，不要输出任何其他文字，格式：[{"text":"回复内容","style_tag":"4字以内风格标签"}]。
+        4. 恰好输出 \(count) 条，彼此在角度或语气上有差异，必须紧扣对方说的具体内容与上下文，不要通用套话。
+        """
+
+        var contextLines: [String] = []
+        for msg in recent.suffix(12) {
+            contextLines.append((msg.role == "self" ? "我：" : "对方：") + msg.text)
+        }
+        let contextText = contextLines.isEmpty ? "（无）" : contextLines.joined(separator: "\n")
+        let stageText = "\(stage.displayName) —— \(Self.stageGuidance[stage] ?? "")"
+        let styleText = Self.styleGuidance[style.lowercased()] ?? Self.styleGuidance["auto"]!
+        let toneText = String(format: "温暖 %.2f / 幽默 %.2f / 直接 %.2f / 正式 %.2f",
+                              tone.warmth, tone.humor, tone.directness, tone.formality)
+
+        let userPrompt = """
+        对方最新回复：\(target)
+
+        最近上下文：
+        \(contextText)
+
+        当前阶段：\(stageText)
+        话术体系：\(styleText)
+        语气偏好：\(toneText)
+
+        请输出 \(count) 条候选的 JSON 数组。
+        """
+
+        let payload: [String: Any] = [
+            "model": model,
+            "messages": [
+                ["role": "system", "content": systemPrompt],
+                ["role": "user", "content": userPrompt]
+            ],
+            "temperature": 0.85,
+            "max_tokens": 1000,
+            "stream": false
+        ]
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 25
+        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: req)
+        } catch {
+            throw APIError.network(error.localizedDescription)
+        }
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            let detail = String((String(data: data, encoding: .utf8) ?? "").prefix(200))
+            throw APIError.server(http.statusCode, "大模型接口返回错误：\(detail)")
+        }
+
+        guard let rootObj = try? JSONSerialization.jsonObject(with: data),
+              let root = rootObj as? [String: Any],
+              let choices = root["choices"] as? [[String: Any]],
+              let message = choices.first?["message"] as? [String: Any],
+              let content = message["content"] as? String,
+              let start = content.firstIndex(of: "["),
+              let end = content.lastIndex(of: "]"),
+              start <= end,
+              let arrayObj = try? JSONSerialization.jsonObject(with: Data(content[start...end].utf8)),
+              let array = arrayObj as? [[String: Any]]
+        else { throw APIError.invalidResponse }
+
+        var texts: [String] = []
+        var styles: [String] = []
+        for item in array {
+            let text = (item["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let tag = (item["style_tag"] as? String ?? "大模型").trimmingCharacters(in: .whitespacesAndNewlines)
+            texts.append(text)
+            styles.append(tag.isEmpty ? "大模型" : String(tag.prefix(8)))
+            if texts.count >= count { break }
+        }
+        guard !texts.isEmpty else { throw APIError.invalidResponse }
+        return DirectLLMResult(texts: texts, styles: styles, model: model)
+    }
+
     // MARK: - 底层请求
 
     @discardableResult

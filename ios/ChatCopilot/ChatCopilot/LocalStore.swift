@@ -14,6 +14,9 @@ final class LocalStore {
         static let deviceId = "device_install_id"
         static let sessionToken = "device_session_token"
         static let localHistory = "local_history_v1"
+        static let directBaseURL = "direct_llm_base_url"
+        static let directModel = "direct_llm_model"
+        static let directAPIKey = "direct_llm_api_key"
     }
 
     var consent: ConsentFlags {
@@ -34,6 +37,31 @@ final class LocalStore {
     var baseURL: String {
         get { defaults.string(forKey: Key.baseURL) ?? "" }
         set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Key.baseURL) }
+    }
+
+    // MARK: - 大模型直连（手机直接调用厂商接口，不经过自建服务端）
+
+    var directLLMBaseURL: String {
+        get { defaults.string(forKey: Key.directBaseURL) ?? "" }
+        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Key.directBaseURL) }
+    }
+
+    var directLLMModel: String {
+        get { defaults.string(forKey: Key.directModel) ?? "" }
+        set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Key.directModel) }
+    }
+
+    /// 厂商 API Key 只存本机 Keychain，不进 UserDefaults、不进日志。
+    var directLLMAPIKey: String {
+        get { readKeychain(Key.directAPIKey) ?? "" }
+        set {
+            let v = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if v.isEmpty { deleteKeychain(Key.directAPIKey) } else { saveKeychain(Key.directAPIKey, value: v) }
+        }
+    }
+
+    var hasDirectLLM: Bool {
+        !directLLMBaseURL.isEmpty && !directLLMModel.isEmpty && !directLLMAPIKey.isEmpty
     }
 
     /// 演练模式：无联网、不调用 AI、不发送；用于阶段 A 无风险体验与安全拦截演示。
@@ -74,6 +102,7 @@ final class LocalStore {
     func clearAllLocalData() {
         consent = ConsentFlags()
         sessionToken = nil
+        directLLMAPIKey = ""
         localHistory = []
     }
 
