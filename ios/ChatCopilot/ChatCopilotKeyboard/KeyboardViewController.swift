@@ -13,9 +13,9 @@ final class KeyboardViewController: UIInputViewController {
 
         var points: CGFloat {
             switch self {
-            case .compact: return 240
-            case .standard: return 340
-            case .expanded: return 480
+            case .compact: return 260
+            case .standard: return 360
+            case .expanded: return 520
             }
         }
 
@@ -27,7 +27,6 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        var showsBottomRow: Bool { self != .compact }
         var showsQwerty: Bool { self == .expanded }
     }
 
@@ -35,7 +34,7 @@ final class KeyboardViewController: UIInputViewController {
         case none, inputField, sharedOutbox
     }
 
-    /// 每次「重算」轮换一种话术体系，保证换一批时有新鲜候选。
+    /// 每次「换一批」轮换一种话术体系，保证换一批时有新鲜候选。
     private let styles: [OfflineTemplateEngine.ReplyStyle] = [
         .auto, .coldRead, .m3Attract, .m3Comfort, .pushPullSoft, .dailyCompanion
     ]
@@ -49,6 +48,7 @@ final class KeyboardViewController: UIInputViewController {
     /// 最近一次由本键盘插入到输入框的候选
     private var lastInsertedText = ""
     private var statusText = "把对方消息粘贴到输入框，自动出候选"
+    private var showingNumbers = false
 
     // MARK: - 视图
 
@@ -59,10 +59,13 @@ final class KeyboardViewController: UIInputViewController {
     private let nextKeyboardButton = ActionButton()
     private let scrollView = UIScrollView()
     private let candidateStack = UIStackView()
+    private let numberPad = UIStackView()
     private let qwertyStack = UIStackView()
     private let bottomRow = UIStackView()
+    private let numberToggleButton = ActionButton()
     private var heightConstraint: NSLayoutConstraint?
-    private var candidatesBottomConstraint: NSLayoutConstraint?
+    private var scrollBottom: NSLayoutConstraint?
+    private var padBottom: NSLayoutConstraint?
 
     override func loadView() {
         view = UIView()
@@ -109,7 +112,7 @@ final class KeyboardViewController: UIInputViewController {
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(statusLabel)
 
-        configureChip(reloadButton, title: "重算")
+        configureChip(reloadButton, title: "换一批")
         reloadButton.onTap = { [weak self] in self?.reloadTapped() }
 
         configureChip(undoButton, title: "撤销")
@@ -127,18 +130,28 @@ final class KeyboardViewController: UIInputViewController {
         controls.axis = .horizontal
         controls.spacing = 6
         controls.alignment = .center
+        controls.distribution = .fill
         controls.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(controls)
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.showsVerticalScrollIndicator = true
         scrollView.alwaysBounceVertical = true
+        scrollView.delaysContentTouches = false
         view.addSubview(scrollView)
 
         candidateStack.axis = .vertical
         candidateStack.spacing = 6
         candidateStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(candidateStack)
+
+        numberPad.axis = .vertical
+        numberPad.spacing = 6
+        numberPad.distribution = .fillEqually
+        numberPad.translatesAutoresizingMaskIntoConstraints = false
+        numberPad.isHidden = true
+        view.addSubview(numberPad)
+        buildNumberPad()
 
         qwertyStack.axis = .vertical
         qwertyStack.spacing = 6
@@ -148,13 +161,15 @@ final class KeyboardViewController: UIInputViewController {
 
         bottomRow.axis = .horizontal
         bottomRow.spacing = 6
+        bottomRow.alignment = .fill
         bottomRow.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(bottomRow)
 
         buildQwerty()
         buildBottomRow()
 
-        candidatesBottomConstraint = scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8)
+        scrollBottom = scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -54)
+        padBottom = numberPad.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -54)
 
         NSLayoutConstraint.activate([
             statusLabel.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
@@ -170,13 +185,18 @@ final class KeyboardViewController: UIInputViewController {
             scrollView.topAnchor.constraint(equalTo: controls.bottomAnchor, constant: 6),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
-            candidatesBottomConstraint!,
+            scrollBottom!,
 
             candidateStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
             candidateStack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
             candidateStack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
             candidateStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             candidateStack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+
+            numberPad.topAnchor.constraint(equalTo: controls.bottomAnchor, constant: 6),
+            numberPad.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
+            numberPad.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
+            padBottom!,
 
             bottomRow.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
             bottomRow.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
@@ -216,20 +236,48 @@ final class KeyboardViewController: UIInputViewController {
                 key.layer.shadowOpacity = 0.08
                 key.layer.shadowOffset = CGSize(width: 0, height: 1)
                 key.heightAnchor.constraint(equalToConstant: 36).isActive = true
-                key.onTap = { [weak self] in self?.textDocumentProxy.insertText(String(ch)) }
+                let chText = String(ch)
+                key.onTap = { [weak self] in self?.textDocumentProxy.insertText(chText) }
                 line.addArrangedSubview(key)
             }
             qwertyStack.addArrangedSubview(line)
         }
     }
 
+    private func buildNumberPad() {
+        let rows = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [".", "0", "⌫"]]
+        for row in rows {
+            let line = UIStackView()
+            line.axis = .horizontal
+            line.spacing = 6
+            line.distribution = .fillEqually
+            for key in row {
+                let btn = ActionButton()
+                btn.setTitle(key, for: .normal)
+                btn.titleLabel?.font = .systemFont(ofSize: 20, weight: .medium)
+                btn.backgroundColor = .white
+                btn.layer.cornerRadius = 6
+                let keyText = key
+                btn.onTap = { [weak self] in
+                    guard let self else { return }
+                    if keyText == "⌫" {
+                        self.textDocumentProxy.deleteBackward()
+                    } else {
+                        self.textDocumentProxy.insertText(keyText)
+                    }
+                }
+                line.addArrangedSubview(btn)
+            }
+            numberPad.addArrangedSubview(line)
+        }
+    }
+
     private func buildBottomRow() {
-        let oneTwoThree = ActionButton()
-        oneTwoThree.setTitle("123", for: .normal)
-        oneTwoThree.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
-        oneTwoThree.backgroundColor = .white
-        oneTwoThree.layer.cornerRadius = 6
-        oneTwoThree.onTap = { [weak self] in self?.textDocumentProxy.insertText("123") }
+        numberToggleButton.setTitle("123", for: .normal)
+        numberToggleButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        numberToggleButton.backgroundColor = .white
+        numberToggleButton.layer.cornerRadius = 6
+        numberToggleButton.onTap = { [weak self] in self?.toggleNumbers() }
 
         let space = ActionButton()
         space.setTitle("空格", for: .normal)
@@ -238,12 +286,13 @@ final class KeyboardViewController: UIInputViewController {
         space.layer.cornerRadius = 6
         space.onTap = { [weak self] in self?.textDocumentProxy.insertText(" ") }
 
-        let ret = ActionButton()
-        ret.setTitle("换行", for: .normal)
-        ret.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
-        ret.backgroundColor = .white
-        ret.layer.cornerRadius = 6
-        ret.onTap = { [weak self] in self?.textDocumentProxy.insertText("\n") }
+        // 微信等聊天输入框里回车键就是「发送」，这里如实标注，避免误以为只是换行
+        let send = ActionButton()
+        send.setTitle("发送", for: .normal)
+        send.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        send.backgroundColor = .white
+        send.layer.cornerRadius = 6
+        send.onTap = { [weak self] in self?.textDocumentProxy.insertText("\n") }
 
         let del = ActionButton()
         del.setTitle("⌫", for: .normal)
@@ -252,8 +301,8 @@ final class KeyboardViewController: UIInputViewController {
         del.layer.cornerRadius = 6
         del.onTap = { [weak self] in self?.textDocumentProxy.deleteBackward() }
 
-        [oneTwoThree, space, ret, del].forEach { bottomRow.addArrangedSubview($0) }
-        space.widthAnchor.constraint(equalTo: oneTwoThree.widthAnchor, multiplier: 3).isActive = true
+        [numberToggleButton, space, send, del].forEach { bottomRow.addArrangedSubview($0) }
+        space.widthAnchor.constraint(equalTo: numberToggleButton.widthAnchor, multiplier: 2.4).isActive = true
     }
 
     // MARK: - 候选来源
@@ -274,8 +323,7 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        let field = (textDocumentProxy.documentContextBeforeInput ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let field = currentFieldText()
         let ctx: String
         if !field.isEmpty && field != lastInsertedText {
             ctx = field
@@ -294,10 +342,10 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         originalContext = ctx
+        source = .inputField
         let style = styles[styleIndex % styles.count]
         let result = OfflineTemplateEngine.generate(
             target: ctx, recent: [], manual: nil, tone: ToneProfile(), count: 5, style: style)
-        source = .inputField
         candidates = zip(result.texts, result.styles).map { ($0, $1) }
         statusText = "候选 \(candidates.count) 条 · 输入框消息 · \(style.displayName)"
         render()
@@ -307,7 +355,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func render() {
         statusLabel.text = statusText
-        undoButton.isEnabled = !lastInsertedText.isEmpty
+        undoButton.isEnabled = !lastInsertedText.isEmpty || !originalContext.isEmpty
         candidateStack.arrangedSubviews.forEach {
             candidateStack.removeArrangedSubview($0)
             $0.removeFromSuperview()
@@ -317,14 +365,15 @@ final class KeyboardViewController: UIInputViewController {
             hint.font = .systemFont(ofSize: 12)
             hint.textColor = .secondaryLabel
             hint.numberOfLines = 0
-            hint.text = "用法：把对方最新回复粘贴到输入框 → 本键盘自动出 5 条候选 → 点一条直接替换。\n键盘不联网、不读聊天记录、无需完全访问；点「重算」换风格再出一批。"
+            hint.text = "用法：在聊天里长按对方消息 → 复制 → 粘贴到下面的输入框 → 切到本键盘，这里自动出 5 条候选 → 点一条替换。\n点「换一批」换风格再出；点「撤销」把输入框还原成原消息。"
             candidateStack.addArrangedSubview(hint)
             return
         }
         let lines = heightState == .expanded ? 3 : 2
         let fontSize: CGFloat = heightState == .expanded ? 14 : 12.5
-        for item in candidates.prefix(AppGroupOutbox.maxCandidates) {
+        for (index, item) in candidates.prefix(AppGroupOutbox.maxCandidates).enumerated() {
             let btn = CandidateButton(text: "[\(item.tag)] \(item.text)", lines: lines, fontSize: fontSize)
+            btn.tag = index
             btn.onTap = { [weak self] in self?.choose(item.text) }
             candidateStack.addArrangedSubview(btn)
         }
@@ -338,38 +387,57 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func choose(_ text: String) {
-        let current = currentFieldText()
-        let toDelete: String
-        if !lastInsertedText.isEmpty && current == lastInsertedText {
-            toDelete = lastInsertedText
-        } else if !originalContext.isEmpty && current == originalContext {
-            toDelete = originalContext
-        } else {
-            toDelete = current
-        }
-        if !toDelete.isEmpty {
-            for _ in 0..<Array(toDelete).count { textDocumentProxy.deleteBackward() }
+        if source == .inputField {
+            let current = currentFieldText()
+            let toDelete: String
+            if !lastInsertedText.isEmpty && current == lastInsertedText {
+                toDelete = lastInsertedText
+            } else if !originalContext.isEmpty && current == originalContext {
+                toDelete = originalContext
+            } else {
+                toDelete = current
+            }
+            if !toDelete.isEmpty {
+                for _ in 0..<Array(toDelete).count { textDocumentProxy.deleteBackward() }
+            }
         }
         textDocumentProxy.insertText(text)
         lastInsertedText = text
-        statusText = "已插入 · 点其他候选可替换 · 点「重算」换一批"
+        statusText = "已插入 · 点其他候选可替换 · 点「换一批」换风格"
         render()
     }
 
     private func undoTapped() {
-        guard !lastInsertedText.isEmpty else { return }
-        for _ in 0..<Array(lastInsertedText).count { textDocumentProxy.deleteBackward() }
-        lastInsertedText = ""
-        if !originalContext.isEmpty {
+        if !lastInsertedText.isEmpty {
+            for _ in 0..<Array(lastInsertedText).count { textDocumentProxy.deleteBackward() }
+            lastInsertedText = ""
+            if !originalContext.isEmpty {
+                textDocumentProxy.insertText(originalContext)
+                statusText = "已撤销，输入框恢复为原消息"
+            } else {
+                statusText = "已撤销刚才的插入"
+            }
+        } else if !originalContext.isEmpty && currentFieldText() != originalContext {
+            let cur = currentFieldText()
+            for _ in 0..<Array(cur).count { textDocumentProxy.deleteBackward() }
             textDocumentProxy.insertText(originalContext)
+            statusText = "已恢复为原消息"
+        } else {
+            statusText = "没有可撤销的操作"
         }
-        statusText = "已撤销，输入框恢复为原消息"
         render()
     }
 
     private func reloadTapped() {
         styleIndex += 1
         reloadFromInput(resetStyle: false)
+    }
+
+    private func toggleNumbers() {
+        showingNumbers.toggle()
+        numberToggleButton.setTitle(showingNumbers ? "ABC" : "123", for: .normal)
+        scrollView.isHidden = showingNumbers
+        numberPad.isHidden = !showingNumbers
     }
 
     private func cycleHeight() {
@@ -382,15 +450,10 @@ final class KeyboardViewController: UIInputViewController {
     private func applyHeightState() {
         heightButton.setTitle(heightState.title, for: .normal)
         qwertyStack.isHidden = !heightState.showsQwerty
-        bottomRow.isHidden = !heightState.showsBottomRow
         heightConstraint?.constant = heightState.points
-        let bottomInset: CGFloat
-        switch heightState {
-        case .compact: bottomInset = 8
-        case .standard: bottomInset = 8 + 40 + 6
-        case .expanded: bottomInset = 8 + 40 + 6 + 120 + 6
-        }
-        candidatesBottomConstraint?.constant = -bottomInset
+        let inset: CGFloat = heightState.showsQwerty ? (8 + 40 + 6 + 120 + 6) : (8 + 40 + 6)
+        scrollBottom?.constant = -inset
+        padBottom?.constant = -inset
         UIView.animate(withDuration: 0.18) { self.view.layoutIfNeeded() }
         render()
     }
@@ -408,10 +471,10 @@ private final class ActionButton: UIButton {
     @objc private func fire() { onTap?() }
 }
 
-/// 多行候选按钮：左侧对齐、两到三行展示完整话术。
-private final class CandidateButton: UIControl {
+/// 多行候选按钮：用 UIButton 承载，点按可靠；内部自绘多行标签。
+private final class CandidateButton: UIButton {
     var onTap: (() -> Void)?
-    private let label = UILabel()
+    private let textLabel = UILabel()
 
     init(text: String, lines: Int, fontSize: CGFloat) {
         super.init(frame: .zero)
@@ -419,18 +482,19 @@ private final class CandidateButton: UIControl {
         layer.cornerRadius = 8
         layer.borderWidth = 1
         layer.borderColor = UIColor.systemBlue.withAlphaComponent(0.25).cgColor
-        label.text = text
-        label.numberOfLines = lines
-        label.lineBreakMode = .byTruncatingTail
-        label.font = .systemFont(ofSize: fontSize, weight: .medium)
-        label.textColor = .label
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
+        textLabel.text = text
+        textLabel.numberOfLines = lines
+        textLabel.lineBreakMode = .byTruncatingTail
+        textLabel.font = .systemFont(ofSize: fontSize, weight: .medium)
+        textLabel.textColor = .label
+        textLabel.isUserInteractionEnabled = false
+        textLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(textLabel)
         NSLayoutConstraint.activate([
-            label.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            textLabel.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            textLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            textLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            textLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
         ])
         addTarget(self, action: #selector(fire), for: .touchUpInside)
         isAccessibilityElement = true
@@ -441,7 +505,7 @@ private final class CandidateButton: UIControl {
     required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
 
     override var isHighlighted: Bool {
-        didSet { alpha = isHighlighted ? 0.6 : 1.0 }
+        didSet { alpha = isHighlighted ? 0.55 : 1.0 }
     }
 
     @objc private func fire() { onTap?() }
