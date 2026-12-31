@@ -1,9 +1,8 @@
 import UIKit
 
-/// 阶段 B · 合规自定义键盘扩展
-/// 零外网、RequestsOpenAccess=false、无需完全访问。
-/// 自给自足：读取宿主输入框里已粘贴的对方消息 → 端侧离线引擎生成 5 条候选 → 点选替换输入框文本。
-/// 不联网、不读聊天记录、不依赖 App Group；共享容器可达时（仅完全访问开启）优先展示主体 App 预生成候选。
+/// 阶段 B · 自定义键盘扩展
+/// 键盘自带两套界面：候选页（读输入框/剪贴板生成 5 条候选）和自带的字母/数字符号键盘（可直接编辑）。
+/// 有配置且开启完全访问时可在键盘内直接调大模型生成（AI 生成）；否则走端侧离线模板。
 final class KeyboardViewController: UIInputViewController {
 
     // MARK: - 状态
@@ -13,9 +12,9 @@ final class KeyboardViewController: UIInputViewController {
 
         var points: CGFloat {
             switch self {
-            case .compact: return 260
+            case .compact: return 280
             case .standard: return 360
-            case .expanded: return 520
+            case .expanded: return 440
             }
         }
 
@@ -26,8 +25,6 @@ final class KeyboardViewController: UIInputViewController {
             case .expanded: return "展开"
             }
         }
-
-        var showsQwerty: Bool { self == .expanded }
     }
 
     private enum Source {
@@ -48,28 +45,36 @@ final class KeyboardViewController: UIInputViewController {
     /// 最近一次由本键盘插入到输入框的候选
     private var lastInsertedText = ""
     private var statusText = "把对方消息粘贴到输入框，自动出候选"
-    private var showingNumbers = false
     /// 键盘内「AI 生成」最近一次用的对方消息原文
     private var aiContext = ""
     private var isGeneratingAI = false
+
+    // 自带键盘状态
+    private var showingTyping = false
+    private var showingSymbols = false
+    private var shiftOn = false
 
     // MARK: - 视图
 
     private let statusLabel = UILabel()
     private let aiButton = ActionButton()
+    private let modeButton = ActionButton()
     private let reloadButton = ActionButton()
     private let undoButton = ActionButton()
     private let heightButton = ActionButton()
     private let nextKeyboardButton = ActionButton()
     private let scrollView = UIScrollView()
     private let candidateStack = UIStackView()
-    private let numberPad = UIStackView()
-    private let qwertyStack = UIStackView()
+    private let lettersPad = UIStackView()
+    private let symbolsPad = UIStackView()
     private let bottomRow = UIStackView()
-    private let numberToggleButton = ActionButton()
+    private let panelToggleButton = ActionButton()
+    private var letterKeys: [(ActionButton, String)] = []
+    private var shiftButton: ActionButton?
     private var heightConstraint: NSLayoutConstraint?
     private var scrollBottom: NSLayoutConstraint?
-    private var padBottom: NSLayoutConstraint?
+    private var lettersBottom: NSLayoutConstraint?
+    private var symbolsBottom: NSLayoutConstraint?
 
     override func loadView() {
         view = UIView()
@@ -121,11 +126,14 @@ final class KeyboardViewController: UIInputViewController {
         aiButton.titleLabel?.font = .systemFont(ofSize: 12, weight: .semibold)
         aiButton.backgroundColor = .systemBlue
         aiButton.layer.cornerRadius = 6
-        aiButton.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
+        aiButton.contentEdgeInsets = UIEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
         aiButton.onTap = { [weak self] in self?.aiTapped() }
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(aiLongPressed))
         longPress.minimumPressDuration = 0.6
         aiButton.addGestureRecognizer(longPress)
+
+        configureChip(modeButton, title: "键盘")
+        modeButton.onTap = { [weak self] in self?.modeTapped() }
 
         configureChip(reloadButton, title: "换一批")
         reloadButton.onTap = { [weak self] in self?.reloadTapped() }
@@ -141,9 +149,9 @@ final class KeyboardViewController: UIInputViewController {
         nextKeyboardButton.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
         nextKeyboardButton.isHidden = !needsInputModeSwitchKey
 
-        let controls = UIStackView(arrangedSubviews: [aiButton, reloadButton, undoButton, heightButton, nextKeyboardButton])
+        let controls = UIStackView(arrangedSubviews: [aiButton, modeButton, reloadButton, undoButton, heightButton, nextKeyboardButton])
         controls.axis = .horizontal
-        controls.spacing = 6
+        controls.spacing = 5
         controls.alignment = .center
         controls.distribution = .fill
         controls.translatesAutoresizingMaskIntoConstraints = false
@@ -160,31 +168,19 @@ final class KeyboardViewController: UIInputViewController {
         candidateStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(candidateStack)
 
-        numberPad.axis = .vertical
-        numberPad.spacing = 6
-        numberPad.distribution = .fillEqually
-        numberPad.translatesAutoresizingMaskIntoConstraints = false
-        numberPad.isHidden = true
-        view.addSubview(numberPad)
-        buildNumberPad()
-
-        qwertyStack.axis = .vertical
-        qwertyStack.spacing = 6
-        qwertyStack.translatesAutoresizingMaskIntoConstraints = false
-        qwertyStack.isHidden = true
-        view.addSubview(qwertyStack)
-
         bottomRow.axis = .horizontal
         bottomRow.spacing = 6
         bottomRow.alignment = .fill
         bottomRow.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(bottomRow)
 
-        buildQwerty()
+        buildLettersPad()
+        buildSymbolsPad()
         buildBottomRow()
 
         scrollBottom = scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -54)
-        padBottom = numberPad.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -54)
+        lettersBottom = lettersPad.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -54)
+        symbolsBottom = symbolsPad.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -54)
 
         NSLayoutConstraint.activate([
             statusLabel.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
@@ -208,22 +204,24 @@ final class KeyboardViewController: UIInputViewController {
             candidateStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
             candidateStack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
 
-            numberPad.topAnchor.constraint(equalTo: controls.bottomAnchor, constant: 6),
-            numberPad.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 10),
-            numberPad.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -10),
-            padBottom!,
+            lettersPad.topAnchor.constraint(equalTo: controls.bottomAnchor, constant: 6),
+            lettersPad.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
+            lettersPad.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
+            lettersBottom!,
+
+            symbolsPad.topAnchor.constraint(equalTo: controls.bottomAnchor, constant: 6),
+            symbolsPad.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
+            symbolsPad.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
+            symbolsBottom!,
 
             bottomRow.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
             bottomRow.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
             bottomRow.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
             bottomRow.heightAnchor.constraint(equalToConstant: 40),
-
-            qwertyStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
-            qwertyStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
-            qwertyStack.bottomAnchor.constraint(equalTo: bottomRow.topAnchor, constant: -6),
         ])
 
         applyHeightState()
+        applyModeState()
     }
 
     private func configureChip(_ button: ActionButton, title: String) {
@@ -231,68 +229,120 @@ final class KeyboardViewController: UIInputViewController {
         button.titleLabel?.font = .systemFont(ofSize: 12, weight: .semibold)
         button.backgroundColor = .white
         button.layer.cornerRadius = 6
-        button.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
+        button.contentEdgeInsets = UIEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
     }
 
-    private func buildQwerty() {
-        let rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+    private func keyButton(_ title: String, font: CGFloat) -> ActionButton {
+        let btn = ActionButton()
+        btn.setTitle(title, for: .normal)
+        btn.titleLabel?.font = .systemFont(ofSize: font, weight: .regular)
+        btn.backgroundColor = .white
+        btn.layer.cornerRadius = 6
+        btn.layer.shadowColor = UIColor.black.cgColor
+        btn.layer.shadowOpacity = 0.06
+        btn.layer.shadowOffset = CGSize(width: 0, height: 1)
+        return btn
+    }
+
+    private func buildLettersPad() {
+        lettersPad.axis = .vertical
+        lettersPad.spacing = 5
+        lettersPad.distribution = .fillEqually
+        lettersPad.translatesAutoresizingMaskIntoConstraints = false
+        lettersPad.isHidden = true
+        view.addSubview(lettersPad)
+
+        func makeRow() -> UIStackView {
+            let line = UIStackView()
+            line.axis = .horizontal
+            line.spacing = 4
+            line.distribution = .fillEqually
+            return line
+        }
+
+        let row1 = makeRow()
+        for ch in "qwertyuiop" {
+            let key = keyButton(String(ch), font: 20)
+            let chStr = String(ch)
+            key.onTap = { [weak self] in self?.insertLetter(chStr) }
+            letterKeys.append((key, chStr))
+            row1.addArrangedSubview(key)
+        }
+        lettersPad.addArrangedSubview(row1)
+
+        let row2 = makeRow()
+        for ch in "asdfghjkl" {
+            let key = keyButton(String(ch), font: 20)
+            let chStr = String(ch)
+            key.onTap = { [weak self] in self?.insertLetter(chStr) }
+            letterKeys.append((key, chStr))
+            row2.addArrangedSubview(key)
+        }
+        lettersPad.addArrangedSubview(row2)
+
+        let row3 = makeRow()
+        let shift = keyButton("⇧", font: 16)
+        shift.backgroundColor = UIColor.systemGray5
+        shift.onTap = { [weak self] in self?.toggleShift() }
+        shiftButton = shift
+        row3.addArrangedSubview(shift)
+        for ch in "zxcvbnm" {
+            let key = keyButton(String(ch), font: 20)
+            let chStr = String(ch)
+            key.onTap = { [weak self] in self?.insertLetter(chStr) }
+            letterKeys.append((key, chStr))
+            row3.addArrangedSubview(key)
+        }
+        let del = keyButton("⌫", font: 18)
+        del.backgroundColor = UIColor.systemGray5
+        del.onTap = { [weak self] in self?.textDocumentProxy.deleteBackward() }
+        row3.addArrangedSubview(del)
+        lettersPad.addArrangedSubview(row3)
+
+        let row4 = makeRow()
+        for p in ["，", "。", "？", "！", "～", "："] {
+            let key = keyButton(p, font: 18)
+            let pStr = p
+            key.onTap = { [weak self] in self?.textDocumentProxy.insertText(pStr) }
+            row4.addArrangedSubview(key)
+        }
+        lettersPad.addArrangedSubview(row4)
+    }
+
+    private func buildSymbolsPad() {
+        symbolsPad.axis = .vertical
+        symbolsPad.spacing = 5
+        symbolsPad.distribution = .fillEqually
+        symbolsPad.translatesAutoresizingMaskIntoConstraints = false
+        symbolsPad.isHidden = true
+        view.addSubview(symbolsPad)
+
+        let rows: [[String]] = [
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+            ["@", "#", "￥", "%", "&", "*", "-", "_", "+", "="],
+            ["（", "）", "“", "”", "‘", "’", "、", "…", "/", "'"]
+        ]
         for row in rows {
             let line = UIStackView()
             line.axis = .horizontal
             line.spacing = 4
             line.distribution = .fillEqually
-            for ch in row {
-                let key = ActionButton()
-                key.setTitle(String(ch), for: .normal)
-                key.titleLabel?.font = .systemFont(ofSize: 17, weight: .regular)
-                key.backgroundColor = .white
-                key.layer.cornerRadius = 6
-                key.layer.shadowColor = UIColor.black.cgColor
-                key.layer.shadowOpacity = 0.08
-                key.layer.shadowOffset = CGSize(width: 0, height: 1)
-                key.heightAnchor.constraint(equalToConstant: 36).isActive = true
-                let chText = String(ch)
-                key.onTap = { [weak self] in self?.textDocumentProxy.insertText(chText) }
-                line.addArrangedSubview(key)
-            }
-            qwertyStack.addArrangedSubview(line)
-        }
-    }
-
-    private func buildNumberPad() {
-        let rows = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [".", "0", "⌫"]]
-        for row in rows {
-            let line = UIStackView()
-            line.axis = .horizontal
-            line.spacing = 6
-            line.distribution = .fillEqually
             for key in row {
-                let btn = ActionButton()
-                btn.setTitle(key, for: .normal)
-                btn.titleLabel?.font = .systemFont(ofSize: 20, weight: .medium)
-                btn.backgroundColor = .white
-                btn.layer.cornerRadius = 6
-                let keyText = key
-                btn.onTap = { [weak self] in
-                    guard let self else { return }
-                    if keyText == "⌫" {
-                        self.textDocumentProxy.deleteBackward()
-                    } else {
-                        self.textDocumentProxy.insertText(keyText)
-                    }
-                }
+                let btn = keyButton(key, font: 18)
+                let text = key
+                btn.onTap = { [weak self] in self?.textDocumentProxy.insertText(text) }
                 line.addArrangedSubview(btn)
             }
-            numberPad.addArrangedSubview(line)
+            symbolsPad.addArrangedSubview(line)
         }
     }
 
     private func buildBottomRow() {
-        numberToggleButton.setTitle("123", for: .normal)
-        numberToggleButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
-        numberToggleButton.backgroundColor = .white
-        numberToggleButton.layer.cornerRadius = 6
-        numberToggleButton.onTap = { [weak self] in self?.toggleNumbers() }
+        panelToggleButton.setTitle("123", for: .normal)
+        panelToggleButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        panelToggleButton.backgroundColor = .white
+        panelToggleButton.layer.cornerRadius = 6
+        panelToggleButton.onTap = { [weak self] in self?.panelToggleTapped() }
 
         let space = ActionButton()
         space.setTitle("空格", for: .normal)
@@ -324,8 +374,8 @@ final class KeyboardViewController: UIInputViewController {
         del.layer.cornerRadius = 6
         del.onTap = { [weak self] in self?.textDocumentProxy.deleteBackward() }
 
-        [numberToggleButton, space, newline, send, del].forEach { bottomRow.addArrangedSubview($0) }
-        numberToggleButton.widthAnchor.constraint(equalToConstant: 50).isActive = true
+        [panelToggleButton, space, newline, send, del].forEach { bottomRow.addArrangedSubview($0) }
+        panelToggleButton.widthAnchor.constraint(equalToConstant: 50).isActive = true
         newline.widthAnchor.constraint(equalToConstant: 56).isActive = true
         send.widthAnchor.constraint(equalToConstant: 64).isActive = true
         del.widthAnchor.constraint(equalToConstant: 46).isActive = true
@@ -399,12 +449,12 @@ final class KeyboardViewController: UIInputViewController {
             hint.font = .systemFont(ofSize: 12)
             hint.textColor = .secondaryLabel
             hint.numberOfLines = 0
-            hint.text = "用法：在聊天里长按对方消息 → 复制 → 粘贴到下面的输入框 → 切到本键盘，这里自动出 5 条候选 → 点一条替换。\n点「换一批」换风格再出；点「撤销」把输入框还原成原消息。「换行」只换行不发送，「发送」＝回车发送。"
+            hint.text = "用法：长按对方消息 → 复制 → 点「AI 生成」，这里直接出 5 条候选 → 点一条替换；也可以把消息粘贴到输入框自动出候选。点「键盘」用自带字母/数字键盘自己改字；「换一批」换风格；「撤销」还原原消息。「换行」只换行，「发送」＝回车发送。"
             candidateStack.addArrangedSubview(hint)
             return
         }
+        let fontSize: CGFloat = heightState == .expanded ? 13.5 : 12.5
         let lines = heightState == .expanded ? 3 : 2
-        let fontSize: CGFloat = heightState == .expanded ? 14 : 12.5
         for (index, item) in candidates.prefix(AppGroupOutbox.maxCandidates).enumerated() {
             let btn = CandidateButton(text: "[\(item.tag)] \(item.text)", lines: lines, fontSize: fontSize)
             btn.tag = index
@@ -437,7 +487,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         textDocumentProxy.insertText(text)
         lastInsertedText = text
-        statusText = "已插入 · 点其他候选可替换 · 点「换一批」换风格"
+        statusText = "已插入 · 点其他候选可替换 · 点「键盘」可自己改字"
         render()
     }
 
@@ -467,18 +517,57 @@ final class KeyboardViewController: UIInputViewController {
         textDocumentProxy.insertText("\u{2028}")
     }
 
-    private func reloadTapped() {
-        styleIndex += 1
-        let style = styles[styleIndex % styles.count]
-        let hostField = currentFieldText()
-        if !hostField.isEmpty && hostField != lastInsertedText {
-            aiContext = hostField
-            originalContext = hostField
+    // MARK: - 自带键盘：字母 / 数字符号
+
+    private func modeTapped() {
+        showingTyping.toggle()
+        if showingTyping {
+            showingSymbols = false
+            shiftOn = false
+            applyShiftState()
         }
-        if !aiContext.isEmpty {
-            runAI(ctx: aiContext, style: style)
+        applyModeState()
+    }
+
+    private func panelToggleTapped() {
+        if !showingTyping {
+            showingTyping = true
+            showingSymbols = true
+        } else if showingSymbols {
+            showingSymbols = false
         } else {
-            reloadFromInput(resetStyle: false)
+            showingSymbols = true
+        }
+        applyModeState()
+    }
+
+    private func applyModeState() {
+        scrollView.isHidden = showingTyping
+        lettersPad.isHidden = !(showingTyping && !showingSymbols)
+        symbolsPad.isHidden = !(showingTyping && showingSymbols)
+        panelToggleButton.setTitle((showingTyping && showingSymbols) ? "ABC" : "123", for: .normal)
+        modeButton.setTitle(showingTyping ? "候选" : "键盘", for: .normal)
+    }
+
+    private func insertLetter(_ ch: String) {
+        let out = shiftOn ? ch.uppercased() : ch
+        textDocumentProxy.insertText(out)
+        if shiftOn {
+            shiftOn = false
+            applyShiftState()
+        }
+    }
+
+    private func toggleShift() {
+        shiftOn.toggle()
+        applyShiftState()
+    }
+
+    private func applyShiftState() {
+        shiftButton?.backgroundColor = shiftOn ? .systemBlue : UIColor.systemGray5
+        shiftButton?.setTitleColor(shiftOn ? .white : .label, for: .normal)
+        for (btn, ch) in letterKeys {
+            btn.setTitle(shiftOn ? ch.uppercased() : ch, for: .normal)
         }
     }
 
@@ -569,11 +658,19 @@ final class KeyboardViewController: UIInputViewController {
         source = .inputField
     }
 
-    private func toggleNumbers() {
-        showingNumbers.toggle()
-        numberToggleButton.setTitle(showingNumbers ? "ABC" : "123", for: .normal)
-        scrollView.isHidden = showingNumbers
-        numberPad.isHidden = !showingNumbers
+    private func reloadTapped() {
+        styleIndex += 1
+        let style = styles[styleIndex % styles.count]
+        let hostField = currentFieldText()
+        if !hostField.isEmpty && hostField != lastInsertedText {
+            aiContext = hostField
+            originalContext = hostField
+        }
+        if !aiContext.isEmpty {
+            runAI(ctx: aiContext, style: style)
+        } else {
+            reloadFromInput(resetStyle: false)
+        }
     }
 
     private func cycleHeight() {
@@ -585,11 +682,11 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applyHeightState() {
         heightButton.setTitle(heightState.title, for: .normal)
-        qwertyStack.isHidden = !heightState.showsQwerty
         heightConstraint?.constant = heightState.points
-        let inset: CGFloat = heightState.showsQwerty ? (8 + 40 + 6 + 120 + 6) : (8 + 40 + 6)
+        let inset: CGFloat = 8 + 40 + 6
         scrollBottom?.constant = -inset
-        padBottom?.constant = -inset
+        lettersBottom?.constant = -inset
+        symbolsBottom?.constant = -inset
         UIView.animate(withDuration: 0.18) { self.view.layoutIfNeeded() }
         render()
     }
@@ -646,7 +743,6 @@ private final class CandidateButton: UIButton {
 
     @objc private func fire() { onTap?() }
 }
-
 
 // MARK: - 键盘内大模型配置与调用（独立于主体 App，存在键盘自己的 UserDefaults）
 
