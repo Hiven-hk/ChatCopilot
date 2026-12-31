@@ -286,11 +286,19 @@ final class KeyboardViewController: UIInputViewController {
         space.layer.cornerRadius = 6
         space.onTap = { [weak self] in self?.textDocumentProxy.insertText(" ") }
 
-        // 微信等聊天输入框里回车键就是「发送」，这里如实标注，避免误以为只是换行
+        // 「换行」只插入行分隔符（U+2028），不触发微信的发送；「发送」等同回车＝发送
+        let newline = ActionButton()
+        newline.setTitle("换行", for: .normal)
+        newline.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        newline.backgroundColor = .white
+        newline.layer.cornerRadius = 6
+        newline.onTap = { [weak self] in self?.insertNewline() }
+
         let send = ActionButton()
         send.setTitle("发送", for: .normal)
+        send.setTitleColor(.white, for: .normal)
         send.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
-        send.backgroundColor = .white
+        send.backgroundColor = .systemBlue
         send.layer.cornerRadius = 6
         send.onTap = { [weak self] in self?.textDocumentProxy.insertText("\n") }
 
@@ -301,8 +309,11 @@ final class KeyboardViewController: UIInputViewController {
         del.layer.cornerRadius = 6
         del.onTap = { [weak self] in self?.textDocumentProxy.deleteBackward() }
 
-        [numberToggleButton, space, send, del].forEach { bottomRow.addArrangedSubview($0) }
-        space.widthAnchor.constraint(equalTo: numberToggleButton.widthAnchor, multiplier: 2.4).isActive = true
+        [numberToggleButton, space, newline, send, del].forEach { bottomRow.addArrangedSubview($0) }
+        numberToggleButton.widthAnchor.constraint(equalToConstant: 50).isActive = true
+        newline.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        send.widthAnchor.constraint(equalToConstant: 64).isActive = true
+        del.widthAnchor.constraint(equalToConstant: 46).isActive = true
     }
 
     // MARK: - 候选来源
@@ -365,7 +376,7 @@ final class KeyboardViewController: UIInputViewController {
             hint.font = .systemFont(ofSize: 12)
             hint.textColor = .secondaryLabel
             hint.numberOfLines = 0
-            hint.text = "用法：在聊天里长按对方消息 → 复制 → 粘贴到下面的输入框 → 切到本键盘，这里自动出 5 条候选 → 点一条替换。\n点「换一批」换风格再出；点「撤销」把输入框还原成原消息。"
+            hint.text = "用法：在聊天里长按对方消息 → 复制 → 粘贴到下面的输入框 → 切到本键盘，这里自动出 5 条候选 → 点一条替换。\n点「换一批」换风格再出；点「撤销」把输入框还原成原消息。「换行」只换行不发送，「发送」＝回车发送。"
             candidateStack.addArrangedSubview(hint)
             return
         }
@@ -426,6 +437,11 @@ final class KeyboardViewController: UIInputViewController {
             statusText = "没有可撤销的操作"
         }
         render()
+    }
+
+    private func insertNewline() {
+        // 微信输入框把 "\n" 当发送；这里用 Unicode 行分隔符 U+2028，只换行不触发发送
+        textDocumentProxy.insertText("\u{2028}")
     }
 
     private func reloadTapped() {
